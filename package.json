@@ -1,0 +1,42 @@
+{
+  "name": "studyloop",
+  "version": "3.0.3",
+  "description": "支持公式、手写图、分步评分和错题复习的本地优先学习工作台",
+  "license": "MIT",
+  "repository": "github:DarthSea/StudyLoop",
+  "engines": { "node": ">=22.13.0" },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4173 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "build:hosted": "tsc --noEmit && node scripts/build-hosted.mjs hosted-dist",
+    "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "start": "node serve.mjs",
+    "test": "npm run build:hosted && node --test tests/v3-protocol.mjs tests/hosted.mjs tests/math.mjs",
+    "test:e2e": "node --test tests/e2e.mjs",
+    "test:hosted": "node --test tests/hosted.mjs",
+    "test:protocol": "node --test tests/v3-protocol.mjs",
+    "test:math": "node --test tests/math.mjs"
+  },
+  "dependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "katex": "0.16.47",
+    "micromark": "4.0.2",
+    "micromark-extension-gfm": "3.0.0",
+    "micromark-extension-math": "3.1.0",
+    "fflate": "0.8.3",
+    "lucide-react": "0.577.0",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/katex": "0.16.8",
+    "typescript": "5.9.3",
+    "vite": "8.3.0",
+    "playwright-core": "1.62.1",
+    "rolldown": "1.2.9"
+  }
+}

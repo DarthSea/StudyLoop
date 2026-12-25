@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "GradingResult"
+    },
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "subjectId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+    },
+    "examId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+    },
+    "attemptId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+    },
+    "gradingId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+    },
+    "gradedBy": {
+      "default": "ChatGPT",
+      "type": "string",
+      "maxLength": 160
+    },
+    "advice": {
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 300000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "results": {
+      "minItems": 1,
+      "maxItems": 500,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+          },
+          "score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "parts": {
+            "maxItems": 40,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+                },
+                "score": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "feedback": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 300000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "score"
+              ]
+            }
+          },
+          "correctAnswer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deductions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errorTypes": {
+            "default": [],
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          },
+          "weakTags": {
+            "default": [],
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            }
+          }
+        },
+        "required": [
+          "questionId",
+          "score"
+        ]
+      }
+    }
+  },
+  "required": [
+    "type",
+    "schemaVersion",
+    "subjectId",
+    "examId",
+    "attemptId",
+    "gradingId",
+    "results"
+  ]
+}

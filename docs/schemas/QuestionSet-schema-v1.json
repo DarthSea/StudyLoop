@@ -1,0 +1,386 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "type": {
+      "type": "string",
+      "const": "QuestionSet"
+    },
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "subject": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "chapter": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "section": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "exam": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "kind": {
+          "default": "小节测验",
+          "type": "string",
+          "enum": [
+            "课后练习",
+            "小节测验",
+            "综合考试",
+            "专项强化"
+          ]
+        },
+        "minutes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "demo": {
+          "default": false,
+          "type": "boolean"
+        },
+        "questions": {
+          "minItems": 1,
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "single",
+                  "multiple",
+                  "trueFalse",
+                  "blank",
+                  "short",
+                  "calculation",
+                  "proof",
+                  "programming",
+                  "composite"
+                ]
+              },
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300000
+              },
+              "points": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              "options": {
+                "default": [],
+                "maxItems": 26,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Z]$"
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300000
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "text"
+                  ]
+                }
+              },
+              "difficulty": {
+                "default": "中等",
+                "type": "string",
+                "enum": [
+                  "基础",
+                  "中等",
+                  "挑战"
+                ]
+              },
+              "tags": {
+                "default": [],
+                "maxItems": 30,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                }
+              },
+              "source": {
+                "default": "",
+                "type": "string",
+                "maxLength": 300
+              },
+              "parts": {
+                "maxItems": 40,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+                    },
+                    "prompt": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 300000
+                    },
+                    "points": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    "answer": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 300000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rubric": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 300000
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "prompt",
+                    "points"
+                  ]
+                }
+              },
+              "answer": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 300000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "rubric": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "maxLength": 300000
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "media": {
+                "default": [],
+                "maxItems": 10,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "alt": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "dataUrl": {
+                      "type": "string",
+                      "maxLength": 28000000,
+                      "pattern": "^data:image\\/(?:png|jpeg|webp|gif|avif);base64,[A-Za-z0-9+/]+={0,2}$"
+                    }
+                  },
+                  "required": [
+                    "alt",
+                    "dataUrl"
+                  ]
+                }
+              },
+              "graph": {
+                "type": "object",
+                "properties": {
+                  "nodes": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "x": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "y": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label",
+                        "x",
+                        "y"
+                      ]
+                    }
+                  },
+                  "edges": {
+                    "maxItems": 300,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+                        },
+                        "to": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$"
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "directed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ]
+                    }
+                  },
+                  "caption": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 160
+                  }
+                },
+                "required": [
+                  "nodes",
+                  "edges"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "prompt",
+              "points"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "questions"
+      ]
+    }
+  },
+  "required": [
+    "type",
+    "schemaVersion",
+    "subject",
+    "chapter",
+    "section",
+    "exam"
+  ]
+}

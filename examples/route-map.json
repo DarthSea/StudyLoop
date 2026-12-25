@@ -1,0 +1,132 @@
+{
+  "type": "QuestionSet",
+  "schemaVersion": 1,
+  "subject": {
+    "id": "discrete-math",
+    "name": "离散数学"
+  },
+  "chapter": {
+    "id": "graphs-10",
+    "name": "第10章 图论"
+  },
+  "section": {
+    "id": "graphs-102",
+    "name": "10.2 图的术语"
+  },
+  "exam": {
+    "id": "demo-delivery-map",
+    "title": "图论入门 · 沿河投递路线",
+    "kind": "小节测验",
+    "minutes": 8,
+    "demo": true,
+    "questions": [
+      {
+        "id": "paths",
+        "type": "single",
+        "prompt": "快递员从仓库 $A$ 出发，沿 $A\\to B\\to C\\to A$ 返回。每段路长度分别为 3、4 和 5 千米。一圈走了多远？",
+        "points": 2,
+        "options": [
+          {
+            "id": "A",
+            "text": "7 千米"
+          },
+          {
+            "id": "B",
+            "text": "12 千米"
+          },
+          {
+            "id": "C",
+            "text": "15 千米"
+          }
+        ],
+        "answer": "B",
+        "rubric": "把三段道路长度相加，选择 B 得 2 分。",
+        "tags": [
+          "路径长度"
+        ]
+      },
+      {
+        "id": "riverside",
+        "type": "composite",
+        "prompt": "下图有四个站点，边上的数字代表路程（千米）。所有道路双向通行。请根据图和表回答问题。\n\n$$\\begin{array}{c|rrrrr}\n\\text{道路}&AB&AC&BC&BD&CD\\\\\\hline\n\\text{路程}&3&5&4&6&2\n\\end{array}$$",
+        "points": 8,
+        "graph": {
+          "caption": "沿河站点与道路里程",
+          "nodes": [
+            {
+              "id": "A",
+              "label": "A",
+              "x": 10,
+              "y": 49
+            },
+            {
+              "id": "B",
+              "label": "B",
+              "x": 48,
+              "y": 14
+            },
+            {
+              "id": "C",
+              "label": "C",
+              "x": 48,
+              "y": 85
+            },
+            {
+              "id": "D",
+              "label": "D",
+              "x": 90,
+              "y": 49
+            }
+          ],
+          "edges": [
+            {
+              "from": "A",
+              "to": "B",
+              "label": "3"
+            },
+            {
+              "from": "A",
+              "to": "C",
+              "label": "5"
+            },
+            {
+              "from": "B",
+              "to": "C",
+              "label": "4"
+            },
+            {
+              "from": "B",
+              "to": "D",
+              "label": "6"
+            },
+            {
+              "from": "C",
+              "to": "D",
+              "label": "2"
+            }
+          ]
+        },
+        "parts": [
+          {
+            "id": "a",
+            "points": 3,
+            "prompt": "写出四个站点的度数。由度数之和推算道路数。",
+            "answer": "依次为 2、3、3、2。共有 10 ÷ 2 = 5 条道路。",
+            "rubric": "每个度数 0.5 分，推算道路数 1 分。"
+          },
+          {
+            "id": "b",
+            "points": 5,
+            "prompt": "给出从 $A$ 到 $D$ 的最短路线，计算里程并解释如何排除其他路线。",
+            "answer": "A → C → D，全程 7 千米。其余三条简单路线分别为 9、9、15 千米。",
+            "rubric": "路线 2 分，里程 1 分，比较其他路线或用最短路算法说明 2 分。"
+          }
+        ],
+        "tags": [
+          "顶点的度",
+          "最短路径"
+        ]
+      }
+    ]
+  }
+}
