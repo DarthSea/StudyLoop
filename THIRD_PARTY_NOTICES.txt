@@ -1,7 +1,7 @@
 Lucian UX/UI Prompt · #031 Custom select listbox, #046 Command palette, #047 Period segmented control and theme tokens
     #092 Empty search that loosens filters, #102 Nested file tree, #103 Breadcrumb path
     #308 Grid-to-list morph, #433 Checkbox, radio and switch
-    #435 Toast notifications, #437 Tooltip; #014, #431, #432, #472 learning controls
+    #435 Toast notifications, #437 Tooltip; #042 Step-by-step wizard, #044 FAQ accordion, #416 Tabs; #014, #431, #432, #472 learning controls
     https://lucianlabs.dev/uxui-prompt/
     MIT License
 

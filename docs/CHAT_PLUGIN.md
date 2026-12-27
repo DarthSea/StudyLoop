@@ -4,7 +4,7 @@
 
 ## 准备自己的环境
 
-1. 在支持 Worker 和 MCP 的托管环境中使用自己的项目。将独立数据库绑定到 `DB`，按文件名顺序应用 drizzle/ 下的 0000—0003 SQL 迁移。为资料库绑定独立私有 R2 兼容对象存储 `BUCKET`；不要公开对象或用公共 bucket。
+1. 在支持 Worker 和 MCP 的托管环境中使用自己的项目。将独立数据库绑定到 `DB`，按文件名顺序应用 drizzle/ 下的 0000—0004 SQL 迁移。为资料库绑定独立私有 R2 兼容对象存储 `BUCKET`；不要公开对象或用公共 bucket。
 2. 使用 ChatGPT Sites 时，将 [hosting.example.json](../.openai/hosting.example.json) 复制为 `.openai/hosting.json`，用自己项目的 ID 替换占位符。真实配置已加入 Git 忽略清单。
 3. 运行 `npm ci` 和 `npm run build:hosted`。生成的 Worker 入口为 `hosted-dist/server/index.js`。需要约定目录 `dist` 的发布工具可在干净的发布工作区执行 `node scripts/build-hosted.mjs dist`。发布时保留托管清单和数据库迁移。
 4. 将站点设为仅允许预期用户访问，并在支持的客户端连接自己部署的 MCP 服务。确认未登录访问会被拒绝，再使用个人资料。参考 [OpenAI 插件扩展文档](https://developers.openai.com/plugins/build/extensions)。
@@ -34,7 +34,7 @@
 
 ## 今日任务与资料库
 
-学习任务需要迁移 0002，资料库需要迁移 0003 与 BUCKET 私有对象存储绑定。完整功能说明和工具调用示例见 [LEARNING.md](LEARNING.md)。静态版不具备真实云端任务、文件存储和 MCP 后端。跨宿主自动回传和手写图片支持以实际客户端为准。
+学习任务需要迁移 0002，资料库需要迁移 0003 与 BUCKET 私有对象存储绑定，进度接力需要迁移 0004。完整功能说明和工具调用示例见 [LEARNING.md](LEARNING.md)。静态版不具备真实云端任务、文件存储和 MCP 后端。跨宿主自动回传和手写图片支持以实际客户端为准。
 
 ### 部署后如何使用资料库
 

@@ -191,7 +191,7 @@ export async function readSubmission(db: Db, user: string, args: unknown, sessio
   for (const q of set.exam.questions) {
     const a = attempt.answers[q.id] ?? blankAnswer()
     const { media, ...question } = q
-    text.push(JSON.stringify({ question: { ...question, options: optionsFor(q) }, answer: a }))
+    text.push(JSON.stringify({ question: { ...question, options: optionsFor(q) }, answer: a, ...(attempt.hintLog ? {hintUsage:Object.fromEntries(Object.entries(attempt.hintLog).filter(([key])=>key.startsWith(q.id+"/"))),hintPolicy:"提示只用于学习分析，不改变评分标准"} : {}) }))
     for (const [n,img] of media.entries()) photos.push({ dataUrl:img.dataUrl, label:q.id + ' 题图 ' + (n + 1) + ' ' + img.alt })
     for (const img of a.images) photos.push({ id:img.id, label:q.id + ' 整题手写图 ' + img.id + ' 旋转 ' + img.rotation + '°' })
     for (const part of q.parts) for (const img of a.parts[part.id].images)

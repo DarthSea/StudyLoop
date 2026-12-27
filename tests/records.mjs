@@ -1,0 +1,133 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdir} from 'node:fs/promises'
+import {url,chrome,site,database,click,saveSet,call,rpc,user,data,waitText,accountFor,worker} from './v3-fixture.mjs'
+
+const tool='get_studyloop_progress'
+test('进度摘要需明确确认，同账号凭编号读取，撤回和到期后均不可读',async t=>{
+  const db=database();t.after(()=>db.close())
+  const req=(action,data,who=user,origin=url)=>worker.fetch(new Request(url+'/api/studyloop/handoffs',{
+    method:'POST',headers:{'Content-Type':'application/json','X-StudyLoop-Account':accountFor(who),Origin:origin,'oai-authenticated-user-id':who},
+    body:JSON.stringify({action,data}),
+  }),db.env)
+  const info={id:crypto.randomUUID(),summary:'离散数学 · 回到第 2 题'},confirmed={...info,confirmed:true}
+  assert.equal((await rpc(db,'tools/list')).tools.filter(t=>t.name===tool).length,1)
+  assert.equal((await req('save',info)).status,400)
+  assert.equal((await req('save',confirmed,user,'https://other.invalid')).status,403)
+  assert.equal((await req('save',confirmed)).status,200)
+  assert.equal((await req('save',confirmed)).status,200)
+  assert.equal((await req('save',{...confirmed,summary:'altered'})).status,409)
+  const token={id:info.id}
+  assert.equal((await call(db,tool,token,'other')).isError,true)
+  assert.equal((await call(db,tool,{})).isError,true)
+  assert.equal((await (await req('list',{},'other')).json()).items.length,0)
+  await req('revoke',token,'other')
+  assert.equal((await call(db,tool,token,user,'another-chat')).structuredContent.summary,info.summary)
+  db.store.exec("UPDATE studyloop_handoffs SET expires_at='2000-01-01T00:00:00.000Z'")
+  assert.equal((await call(db,tool,token)).isError,true)
+  assert.equal((await (await req('list',{})).json()).items.length,0)
+  assert.equal(db.store.prepare('SELECT count(*) n FROM studyloop_handoffs').get().n,0)
+})
+test('真实答卷→原对话回执→错题复习，未交卷接力并回到原位置',async t=>{
+  const db=database(),b=await chrome(),p=await site(b,db),errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  const out='.test-results/records';await mkdir(out,{recursive:true})
+  t.after(async()=>{await b.close();db.close()})
+  const shot=async name=>{await p.screenshot({path:out+'/'+name+'.png',animations:'disabled',fullPage:true})}
+  const nav=async ()=>p.getByRole('navigation',{name:'快捷导航'}).getByRole('link',{name:'学习记录'}).click()
+  const start=async set=>{
+    const r=await saveSet(db,set)
+    assert.equal(r.isError,false,r.content[0].text)
+    await p.goto(url+r.structuredContent.path)
+    await p.reload()
+    await click(p,'进入答题')
+    await p.locator('.choice').first().click()
+  }
+  const close=()=>click(p,'关闭弹窗')
+  try{
+    await start(data)
+    await click(p,'交卷');await click(p,'确认交卷')
+    await waitText(p,'复制批改请求')
+    await click(p,'返回成绩与批改');await nav()
+    await click(p,'处理批改')
+    await click(p,'复制批改请求')
+    const request=await p.evaluate(()=>navigator.clipboard.readText())
+    const a=db.store.prepare('SELECT * FROM studyloop_submissions').get()
+    assert.ok(request.includes(a.attempt_id)&&request.includes(a.grading_id))
+    await click(p,'查询结果');await waitText(p,'还没有收到批改结果。')
+    const grade={type:'GradingResult',schemaVersion:1,subjectId:data.subject.id,examId:data.exam.id,attemptId:a.attempt_id,gradingId:a.grading_id,
+      advice:'先把题意转化为图中的顶点、边和相邻关系。',results:JSON.parse(a.payload).snapshot.exam.questions.map((q,i)=>({
+        questionId:q.id,score:0,parts:q.parts.map(p=>({id:p.id,score:0})),
+        correctAnswer:i===0?'B':i===1?'所有顶点的度数之和等于边数的两倍。':'',explanation:i===0?'一条边有两个端点，各贡献一次。':''}))}
+    assert.equal((await call(db,'save_studyloop_grade',{grade:{...grade,gradingId:crypto.randomUUID()}})).isError,true)
+    assert.equal((await call(db,'save_studyloop_grade',{grade})).isError,false)
+    await click(p,'查询结果')
+    await p.locator('dialog').getByText('云端已归档',{exact:true}).waitFor()
+    await close()
+    const active=structuredClone(data)
+    active.exam.id='graph-revisit';active.exam.title='图的术语 · 随堂巩固'
+    await start(active)
+    await click(p,'下一题')
+    await p.getByRole('button',{name:/第 2 题，/}).waitFor()
+    await click(p,'返回题库');await nav()
+    await waitText(p,'已动笔 1 / 5 题')
+    await p.locator('.next-question').filter({hasText:'停在第 2 题'}).waitFor()
+    await shot('history')
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+    await p.setViewportSize({width:1280,height:800})
+    await p.locator('label[data-swatch=jade]').first().click()
+    await click(p,'切换浅色或深色模式')
+    await shot('history-jade-night')
+    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+    await p.locator('label[data-swatch=violet]').first().click()
+    await click(p,'切换浅色或深色模式')
+    await p.setViewportSize({width:1440,height:900})
+    await click(p,'预览接力摘要')
+    assert.ok(!(await p.getByLabel('接力内容').inputValue()).includes('我的作答'))
+    await p.getByRole('switch',{name:'附上作答节选'}).click()
+    assert.match(await p.getByLabel('接力内容').inputValue(),/我的作答　A/)
+    assert.equal(db.store.prepare('SELECT COUNT(*) n FROM studyloop_handoffs').get().n,0)
+    await shot('relay')
+    await click(p,'确认保存 7 天');await click(p,'复制接力请求')
+    const msg=await p.evaluate(()=>navigator.clipboard.readText()),id=db.store.prepare('SELECT id FROM studyloop_handoffs').get().id
+    assert.ok(msg.includes(id));assert.match((await call(db,tool,{id},user,'new-chat')).structuredContent.summary,/第 2 题/)
+    await close()
+    await click(p,'已保存的接力 1');await click(p,'撤回');await click(p,'确认撤回')
+    await waitText(p,'没有有效的接力摘要。')
+    assert.equal((await call(db,tool,{id})).isError,true)
+    await close()
+    const question=p.locator('.miss-row').filter({hasText:'一条无向边'})
+    await question.getByText('重做此题').click()
+    await p.locator('dialog').getByRole('radio').first().click()
+    await click(p,'核对答案');await waitText(p,'这次还需巩固')
+    await click(p,'保存复习结果')
+    await question.getByText('重做此题').click()
+    await p.locator('dialog').getByRole('radio').last().click()
+    await click(p,'核对答案');await waitText(p,'这次答对了')
+    await p.getByLabel('错因与提醒').fill('每条无向边需要数两次。')
+    await shot('review')
+    await click(p,'保存复习结果')
+    await question.getByText('明天复习').waitFor()
+    await p.reload()
+    await question.getByText('明天复习').waitFor()
+    assert.match(await question.innerText(),/每条无向边需要数两次/)
+    await question.getByText('提前复习').click()
+    await p.locator('dialog').getByRole('radio').last().click()
+    await click(p,'核对答案')
+    await p.getByText(/连续答对 2 次，3 天后再复习/).waitFor()
+    await click(p,'保存复习结果')
+    await p.locator('.miss-row').filter({hasText:'说明握手定理'}).getByText('重做此题').click()
+    await p.getByLabel('我的重做答案').fill('每条边贡献两次度数，因此顶点度之和为边数的两倍。')
+    await click(p,'核对答案')
+    assert.ok(await p.getByRole('button',{name:'保存复习结果'}).isDisabled())
+    await click(p,'已自行核对答对');await click(p,'保存复习结果')
+    await click(p,'到期 3')
+    assert.equal(await p.locator('.miss-row').count(),3)
+    assert.equal(db.store.prepare('SELECT COUNT(*) n FROM studyloop_grades').get().n,1)
+    await click(p,'继续练习')
+    await p.getByText('说明握手定理。',{exact:true}).first().waitFor()
+    await click(p,'上一题')
+    await p.locator('.choice.chosen').waitFor()
+    assert.deepEqual(errors,[])
+  }catch(e){await shot('error');console.log('UI',p.url(),(await p.locator('body').innerText()).slice(-520),errors.slice(0,2));throw e}
+})

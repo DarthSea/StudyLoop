@@ -132,6 +132,7 @@ export function StartDialog({ paper, close, taskLink }: { paper: Paper; close: (
         const snapshot = snapshotOf(draft, current)
         const startedAt = now()
         return { ...draft, attempts: [...draft.attempts, { id: attemptId, examId: paper.id, chatSource: current.chatSource, snapshot, mode, answers: {}, startedAt, updatedAt: startedAt, taskLink,
+          ...(mode==='practice'?{hintLog:{}}:{}),
           reviewOnExpiry:mode==='exam' && connected && paper.chatSource?.cloud ? syncOnExpiry : undefined,
           deadline: mode === 'exam' ? new Date(Date.now() + minutes * 60_000).toISOString() : undefined, elapsedMs: 0 }] }
       })
@@ -143,8 +144,8 @@ export function StartDialog({ paper, close, taskLink }: { paper: Paper; close: (
   return <Modal title={paper.title} close={close}><form className="flow" onSubmit={start}>
     <p className="muted">{paper.questions.length} 道题 · {maxScore(snapshotOf(state, paper))} 分{paper.demo && ' · 示例题'}</p>
     <div className="ux mode-options u433-rg exam-options" role="radiogroup" aria-label="作答模式">
-      <RadioChoice name="mode" checked={mode==='practice'} change={()=>setMode('practice')}><strong>练习模式</strong><small>随时离开，返回后继续作答。</small></RadioChoice>
-      <RadioChoice name="mode" checked={mode==='exam'} change={()=>setMode('exam')}><strong>考试模式</strong><small>计时持续运行，到时自动交卷。</small></RadioChoice>
+      <RadioChoice name="mode" checked={mode==='practice'} change={()=>setMode('practice')}><strong>练习模式</strong><small>可随时继续。分级提示不扣分。</small></RadioChoice>
+      <RadioChoice name="mode" checked={mode==='exam'} change={()=>setMode('exam')}><strong>考试模式</strong><small>禁用提示。计时结束自动交卷。</small></RadioChoice>
     </div>
     {mode === 'exam' && <label className="field">考试时长（分钟）<input type="number" min={1} max={1440} required value={minutes} onChange={e => setMinutes(Number(e.target.value))} /></label>}
     {mode==='exam' && connected && paper.chatSource?.cloud && <TickMark checked={syncOnExpiry} change={setSyncOnExpiry}>

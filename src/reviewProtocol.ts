@@ -1,3 +1,4 @@
+import { validateHintLog } from './hintModel'
 import { z } from 'zod'
 import { attemptSchema, blankAnswer, imageRefs, imageUrl, key, sourceSchema, storedGradeSchema, submittedAnswerSchema, type Attempt } from './model'
 
@@ -37,6 +38,7 @@ export type Receipt = z.output<typeof receiptSchema>
 export type ReviewRecord = z.output<typeof reviewRecord>
 
 export function validateSubmission(attempt: z.output<typeof recordSchema>) {
+  validateHintLog(attempt)
   const questions = attempt.snapshot.exam.questions
   if (attempt.examId !== attempt.snapshot.exam.id || Date.parse(attempt.submittedAt) < Date.parse(attempt.startedAt))
     throw Error('试卷 ID 或交卷时间与答卷不匹配。')

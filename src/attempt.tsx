@@ -2,6 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, Bookmark, Check, ChevronLeft, Clock3, Clipboard, Download, FileJson, FileText, Flag, Image, Printer, Send, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { account } from './storage'
+import { HintPanel } from './hintPanel'
+import { examQuestions, recordHint, isRevealed, checkFrozen, summary as hintSummary, hintReport, type HintAction, type Target } from './hintModel'
+import { download } from './export'
+import './hints.css'
 import { id, partAnswered, submittedAnswerSchema, type Ink } from './model'
 import { InkPad } from './inkPad'
 import { ScratchPad } from './scratchPad'
@@ -43,7 +47,7 @@ const stripData = ({ dataUrl: _dataUrl, ...ref }: NewImage): ImageRef => ref
 
 export function AttemptPage({ attempt }: { attempt: Attempt }) {
   const { state, apply, go, toast } = useApp()
-  const questions = attempt.snapshot.exam.questions
+  const questions = examQuestions(attempt)
   const [index, setIndex] = useState(Math.max(0, questions.findIndex(q => q.id === attempt.lastQuestionId)))
   const [confirm, setConfirm] = useState(false)
   const [slot,setSlot] = useState<HTMLElement|null>(null)
@@ -134,6 +138,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
         if (a.submittedAt || a.deadline && stamp >= a.deadline) throw new Error('答卷已交卷或考试计时结束。')
         const prior=a.answers[questionId] ?? blankAnswer()
         const answer = change(prior)
+        checkFrozen(a,questionId,prior,answer)
         // Retire the previous generated copy in the same transaction, never a user upload.
         for(const [part,old] of [['',prior] as const,...Object.entries(prior.parts)]) {
           const oldId=old.ink?.imageId
@@ -154,8 +159,15 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
     }
   }
 
+  async function applyHint(target:Target,action:HintAction) {
+    if(locked || pending)throw Error('请等待保存完成。')
+    window.dispatchEvent(new Event('studyloop-flush'))
+    await apply(draft=>({...draft,attempts:draft.attempts.map(a=>a.id===attempt.id?recordHint(a,target,action,now()):a)}))
+  }
+  const hint=(item:Question,partId?:string)=><HintPanel key={item.id+'/'+(partId??'')} attempt={attempt} question={item} partId={partId} busy={pending>0||locked&&!attempt.submittedAt} onAction={applyHint}/>
   function changeAnswer(change: (a: Answer) => Answer) { void mutate(q.id, change).catch(() => undefined) }
   function select(question: Question, option: string) {
+    if(isRevealed(attempt,question.id))return
     void mutate(question.id, a => ({ ...a, selected: question.type === 'multiple'
       ? a.selected.includes(option) ? a.selected.filter(id => id !== option) : [...a.selected, option].sort() : [option] })).catch(() => undefined)
   }
@@ -214,6 +226,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
     const label = partId ? '小问 ' + partId : ''
     const read=(a:Answer)=>partId ? a.parts[partId] ?? { text:'',images:[] } : a
     const written=read(current)
+    const itemLocked=locked||isRevealed(attempt,question.id,partId)
     const patch = (a:Answer,fields:Partial<Pick<Answer,'text'|'images'|'ink'>>):Answer => partId
       ? { ...a,parts:{ ...a.parts,[partId]:{ ...read(a),...fields } } }
       : { ...a,...fields }
@@ -224,11 +237,11 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
         await mutate(question.id,a=>patch(a,{ink,images:[...uploads(a),...(image?[stripData(image)]:[])]}),image?[image]:[],stamp)
       } catch(error){setFailure(formatError(error));throw error}
     }
-    return <AnswerArea key={question.id + '/' + label} text={written.text} label={label} locked={locked}
+    return <AnswerArea key={question.id + '/' + label} text={written.text} label={label} locked={itemLocked}
       draftKey={[account,attempt.id,question.id,partId].join('/')} onBusy={busy}
-      deadline={attempt.deadline} tools={paper ? tools : undefined} ink={written.ink} onInk={saveInk}
+      deadline={attempt.deadline} tools={paper && !itemLocked ? tools : undefined} ink={written.ink} onInk={saveInk}
       onText={(text,editedAt)=>mutate(question.id,a=>patch(a,{text}),[],editedAt)}
-      images={uploads(current)} draft={draftImages}
+      images={itemLocked?written.images:uploads(current)} draft={draftImages}
       add={images=>mutate(question.id,a=>patch(a,{images:[...read(a).images,...images.map(stripData)]}),images)}
       change={images=>void mutate(question.id,a=>patch(a,{images:[...images,...read(a).images.filter(i=>i.id===read(a).ink?.imageId)]})).catch(()=>undefined)}/>
   }
@@ -242,7 +255,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
   function choices(item:Question,current:Answer){
     return <div className="choice-list" role="group" aria-label="题目选项">
       {optionsFor(item).map(option=><button key={option.id} type="button" aria-pressed={current.selected.includes(option.id)}
-        className={'choice '+(current.selected.includes(option.id)?'chosen':'')} onClick={()=>select(item,option.id)} disabled={locked}>
+        className={'choice '+(current.selected.includes(option.id)?'chosen':'')} onClick={()=>select(item,option.id)} disabled={locked||isRevealed(attempt,item.id)}>
         <span className="letter">{option.id}</span><Markdown text={option.text}/>{current.selected.includes(option.id)&&<Check size={18} className="choice-check"/>}
       </button>)}
     </div>
@@ -259,7 +272,8 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
       </div>}
       {options.length>0 ? <>
         {!fixedChoice && choices(item,current)}
-        {paper && <ScratchPad key={item.id} attemptId={attempt.id} questionId={item.id} number={n+1}
+        {hint(item)}
+        {paper && !isRevealed(attempt,item.id) && <ScratchPad key={item.id} attemptId={attempt.id} questionId={item.id} number={n+1}
           deadline={attempt.deadline} tools={tools} inline={inline}/>}
       </> : item.parts.length ? <>
         {(current.text || current.images.length>0) && <details className="legacy-answer"><summary>旧版整题答案（已保留）</summary>
@@ -273,11 +287,12 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
               <span className={filled?'complete':''}>{filled?'已作答':'未作答'}</span>
               <span>{score ? score.score+' / ' : ''}{part.points} 分</span></div>
             {!paper && <Markdown text={part.prompt}/>}
+            {hint(item,part.id)}
             {area(item,current,part.id)}
             {score?.feedback && <div className="part-feedback"><strong>批改意见</strong><Markdown text={score.feedback}/></div>}
           </section>
         })}
-      </> : area(item,current)}
+      </> : <>{hint(item)}{area(item,current)}</>}
       {scored && <div className="actions end"><button className="btn" onClick={()=>go('review/'+attempt.id+'/'+item.id)}>{correctionsFor(state,attempt.id,item.id).length?'查看订正':'查看批改与订正'}</button></div>}
     </article>
   }
@@ -358,7 +373,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
             </div>
             <button className={'quiet-tool '+(answer.marked?'marked':'')} aria-label={answer.marked?'已标记':'标记待检查'} aria-pressed={answer.marked} title="标记待检查" onClick={()=>changeAnswer(a=>({...a,marked:!a.marked}))}>
               <Flag size={16}/><span>{answer.marked?'已标记':'标记待检查'}</span></button>
-            <button className="quiet-tool" aria-label="清空答案" title="清空本题答案" disabled={!isAnswered(answer) && !pending} onClick={()=>{window.dispatchEvent(new Event('studyloop-flush'));setClear(true)}}><X size={16}/><span>清空答案</span></button>
+            <button className="quiet-tool" aria-label="清空答案" title="清空本题答案" disabled={(!isAnswered(answer) && !pending)||isRevealed(attempt,q.id)||q.parts.some(p=>isRevealed(attempt,q.id,p.id))} onClick={()=>{window.dispatchEvent(new Event('studyloop-flush'));setClear(true)}}><X size={16}/><span>清空答案</span></button>
           </>}
           {result && <Badge tone={result.score===q.points?'teal':'rose'}>{gradeStatus(q,result.score,answer)} · {result.score}/{q.points}</Badge>}
         </div>
@@ -396,7 +411,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
         </section>
       </div>
       <div className="exam-foot">
-        <SourceLabel attempt={attempt}/>
+        <SourceLabel attempt={attempt}/><small className="meta">{hintSummary(attempt)}</small>
         <small className="save-indicator">{failure?'请检查保存状态':pending?'保存中…':attempt.submittedAt?'原答卷已保存':'已自动保存'}</small>
         <div className="actions">
           <button className="btn" disabled={index===0} onClick={()=>navigate(index-1)}>上一题</button>
@@ -471,7 +486,7 @@ export function AnswerExport({ attempt, onResults=false }: { attempt: Attempt; o
       <button className="btn small" disabled={busy} onClick={() => void run('zip')}><Download size={16} />ZIP</button>
       {!onResults && <button className="btn small" onClick={() => go('results/' + attempt.id + '?tab=import')}>导入批改</button>}
     </div>
-  const hint = <p className="meta">需要离线批改时，将 PDF 或 ZIP 发回原对话。</p>
+  const hint = <p className="meta">需要离线批改时，将 PDF 或 ZIP 发回原对话。{hintSummary(attempt)} <button className="text-button" onClick={()=>download("StudyLoop-作答提示记录.txt",hintReport(attempt))}>导出提示记录</button></p>
   return <>{!onResults && <ReviewStatus attempt={attempt}/>}
     {compact ? <details className="export-details"><summary>导出答卷{!onResults && '与导入批改'}</summary>
       <div className="toolbar wrap">{hint}{actions}</div>

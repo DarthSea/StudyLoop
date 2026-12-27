@@ -29,6 +29,13 @@
       "when": 1798329660000,
       "tag": "0003_studyloop_materials",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798329720000,
+      "tag": "0004_studyloop_handoffs",
+      "breakpoints": true
     }
   ]
 }

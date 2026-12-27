@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {citation} from './learning/material'
 import { parseMarkdownSet } from './protocol'
+import { validateHintLog } from './hintModel'
 
 export const version = 1
 export const id = () => crypto.randomUUID()
@@ -38,7 +39,9 @@ export const deliverySchema = z.object({
 })
 export type ChatSource = z.output<typeof sourceSchema>
 export type Delivery = z.output<typeof deliverySchema>
-const subpartSchema = z.object({ id: key, prompt: requiredText, points, answer: optionalText, rubric: optionalText })
+// Optional in v1. Absence must stay absent for equality with old immutable cloud snapshots.
+const hints = z.array(z.string().trim().min(1,'各级提示不能为空。').max(500)).length(3,'请依次填写三级提示。').optional()
+const subpartSchema = z.object({ id: key, prompt: requiredText, points, answer: optionalText, rubric: optionalText, hints })
 const graphSchema = z.object({
   nodes: z.array(z.object({ id: key, label, x: z.number().min(0).max(100), y: z.number().min(0).max(100) })).min(1).max(100),
   edges: z.array(z.object({ from: key, to: key, label: label.optional(), directed: z.boolean().optional() })).max(300),
@@ -55,7 +58,7 @@ const questionBase = z.object({
   source: z.string().max(300).default(''),
   citations:z.array(citation).min(1).max(6).optional(),
   parts: z.array(subpartSchema).max(40).default([]),
-  answer: optionalText, rubric: optionalText,
+  answer: optionalText, rubric: optionalText, hints,
   media: z.array(z.object({ alt: label, dataUrl: imageUrl })).max(10).default([]),
   graph: graphSchema.optional(),
 })
@@ -106,6 +109,9 @@ const answerSchema = submittedAnswerSchema.extend({
   ink: inkSchema.optional(), parts: z.record(key, localWrittenSchema),
 })
 export const attemptSchema = z.object({
+  // A sparse per-attempt record. "question/" denotes a whole item, "question/part" a subpart.
+  hintLog: z.record(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,95}\/(?:[A-Za-z0-9][A-Za-z0-9_-]{0,95})?$/),
+    z.object({ level:z.number().int().min(0).max(3), revealedAt:datetime.optional() })).optional(),
   taskLink: key.optional(),
   chatSource: sourceSchema.optional(), delivery: deliverySchema.optional(), reviewOnExpiry: z.boolean().optional(),
   id: key, examId: key, snapshot: questionSetSchema, mode: z.enum(['practice', 'exam']), answers: z.record(key, answerSchema),
@@ -154,6 +160,7 @@ export const submissionSchema = z.object({
 })
 export const storedGradeSchema = gradeSchema.extend({ importedAt: datetime })
 export const correctionSchema = z.object({
+  revisit:z.object({gradingId:key,correct:z.boolean(),method:z.enum(['key','self']),streak:z.number().int().nonnegative()}).optional(),
   id: key, attemptId: key, questionId: key, text: detail, reflection: detail,
   ink: inkSchema.optional(),
   images: z.array(imageRefSchema).max(30), state: z.enum(reviewStates),
@@ -297,6 +304,7 @@ export function validateState(state: State) {
   for (const section of state.sections) if (!chapterFor(section.chapterId)) throw new Error('备份含无所属章节的小节。')
   for (const paper of state.papers) if (chapterFor(paper.chapterId)?.subjectId !== paper.subjectId || !state.sections.some(s => s.id === paper.sectionId && s.chapterId === paper.chapterId)) throw new Error('备份内试卷层级不匹配。')
   for (const attempt of state.attempts) {
+    validateHintLog(attempt)
     if (attempt.examId !== attempt.snapshot.exam.id) throw new Error('备份内答卷快照的试卷 ID 不匹配。')
     for (const [questionId, answer] of Object.entries(attempt.answers)) {
       const question = attempt.snapshot.exam.questions.find(q => q.id === questionId)

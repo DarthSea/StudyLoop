@@ -5,6 +5,7 @@ import { formatError, installQuestionSets, maxScore, questionSetSchema, sameReco
 import { seed } from '../src/seed'
 import {taskTools,taskTool,tasksApi,progress} from './tasks'
 import {materialTools,materialTool,materialsApi,upload,verifyCitations,type PrivateFiles} from './materials'
+import {handoffTool,getHandoff,handoffApi} from './handoff'
 
 interface Statement {
   bind(...parameters: (string | number | null)[]): Statement
@@ -197,7 +198,7 @@ async function mcp(request: Request, env: Environment, panel?: () => string) {
     _meta: { 'io.modelcontextprotocol/serverInfo': serverInfo } })
   if (method === 'initialize') return result({ protocolVersion: legacyProtocol, capabilities, serverInfo })
   if (method === 'ping') return result({})
-  if (method === 'tools/list') return result({ tools: [listTool, importTool, ...reviewTools, ...taskTools,...materialTools] })
+  if (method === 'tools/list') return result({ tools: [listTool, importTool, ...reviewTools, ...taskTools,...materialTools,handoffTool] })
   if (method === 'resources/list') return result({ resources: [resource] })
   if (method === 'resources/templates/list') return result({ resourceTemplates: [] })
   if (method === 'resources/read') {
@@ -216,6 +217,10 @@ async function mcp(request: Request, env: Environment, panel?: () => string) {
     const session = await sessionRef(user, meta)
     const site = env.STUDYLOOP_SITE_URL || request.url
     const args = call.data.arguments
+    if(call.data.name===handoffTool.name){
+      const summary=await getHandoff(env.DB,user,args)
+      return result(toolResult(JSON.stringify(summary),summary))
+    }
     if(materialTools.some(t=>t.name===call.data.name))return result(await materialTool(env,user,call.data.name,args??{},new URL(site).origin))
     if(taskTools.some(t=>t.name===call.data.name)){
       const data=await taskTool(env.DB,user,seedState,call.data.name,args,session,site)
@@ -241,6 +246,7 @@ async function mcp(request: Request, env: Environment, panel?: () => string) {
     if (call.data.name === listTool.name) {
       const data = {...await catalog(env.DB, user),learning:{
         taskTools:taskTools.map(t=>t.name),materialTools:materialTools.map(t=>t.name),
+        progressTool:handoffTool.name,
         privateFiles:!!env.BUCKET&&typeof env.BUCKET.get==='function'&&typeof env.BUCKET.put==='function',
       }}
       return result(toolResult(JSON.stringify(data), data))
@@ -274,13 +280,14 @@ async function reviewWorkspace(db:Environment['DB'],user:string,raw:unknown,sess
   return result
 }
 async function webApi(request: Request, env: Environment, url: URL) {
-  if (url.pathname === '/api/studyloop/review'||url.pathname==='/api/studyloop/tasks'||url.pathname==='/api/studyloop/materials') {
+  if (['/api/studyloop/review','/api/studyloop/tasks','/api/studyloop/materials','/api/studyloop/handoffs'].includes(url.pathname)) {
     if (request.method !== 'POST') return json({ error: '仅接受 POST。' }, 405)
     try {
       const user = owner(request)
       if (request.headers.get('origin') !== url.origin || request.headers.get('x-studyloop-account') !== await accountKey(request))
         return json({ error: '来源或登录账号发生变化，请刷新。' }, 403)
       if(url.pathname.endsWith('/tasks'))return json(await tasksApi(env.DB,user,await readJson(request)))
+      if(url.pathname.endsWith('/handoffs'))return json(await handoffApi(env.DB,user,await readJson(request)))
       if(url.pathname.endsWith('/materials')){
         if(request.headers.get('content-type')==='application/octet-stream')return json(await upload(request,env,user),201)
         const reply=await materialsApi(env,user,await readJson(request))

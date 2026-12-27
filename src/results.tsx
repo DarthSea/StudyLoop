@@ -270,7 +270,7 @@ export function ReviewPage({ attempt, question: q, chosenGrade, scope, queue }: 
         if (draft.attempts.some(a => a.retryOf === root && !a.submittedAt && a.snapshot.exam.questions.length === 1 && a.snapshot.exam.questions[0].id === q.id)) return draft
         const stamp = now()
         const snapshot = { ...attempt.snapshot, exam: { ...attempt.snapshot.exam, id: id(), title: `复练 · ${attempt.snapshot.exam.title.replace(/^复练 · /, '')}`, kind: '专项强化' as const, questions: [q] } }
-        return { ...draft, attempts: [...draft.attempts, { id: attemptId, examId: snapshot.exam.id, snapshot, retryOf: root, mode: 'practice', answers: {}, startedAt: stamp, updatedAt: stamp, elapsedMs: 0 }] }
+        return { ...draft, attempts: [...draft.attempts, { id: attemptId, examId: snapshot.exam.id, snapshot, retryOf: root, mode: 'practice', hintLog:{}, answers: {}, startedAt: stamp, updatedAt: stamp, elapsedMs: 0 }] }
       })
       const practice = next.attempts.find(a => a.id === attemptId) ?? next.attempts.find(a => a.retryOf === root && !a.submittedAt && a.snapshot.exam.questions[0].id === q.id)
       if (practice) go('attempt/' + practice.id)

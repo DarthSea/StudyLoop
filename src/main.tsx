@@ -1,6 +1,6 @@
 import './browserValidation'
 import { lazy,Suspense,useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import {CalendarCheck2,FolderOpen} from 'lucide-react'
+import {CalendarCheck2,FolderOpen,History} from 'lucide-react'
 import {usePlanProgress} from './learning/client'
 import { createRoot } from 'react-dom/client'
 import { ArrowDownToLine, ArrowLeft, BookOpen, ChartNoAxesCombined, ChevronRight, Pin, PinOff, CircleHelp, CloudDownload, HardDrive, Infinity as Loop, FileCheck2, Import, LayoutDashboard, PanelLeft, Moon, NotebookPen, Settings, Sun, X, Search } from 'lucide-react'
@@ -37,13 +37,14 @@ import './design/theme.css'
 import './design/palette.css'
 
 const Materials=import.meta.env.MODE==='hosted'?lazy(()=>import('./learning/Materials')):null
+const Records=import.meta.env.MODE==='hosted'?lazy(()=>import('./learning/Records')):null
 const Planner=import.meta.env.MODE==='hosted'?lazy(()=>import('./learning/Planner')):null
-const shortcuts = [['home','首页'],...(hosted?[['tasks','今日任务'],['materials','资料库']]:[]),['library','题库'],['wrongs','错题本'],['results','成绩'],['analysis','学习分析']]
+const shortcuts = [['home','首页'],...(hosted?[['tasks','今日任务'],['materials','资料库']]:[]),['library','题库'],...(hosted?[['records','学习记录']]:[]),['wrongs','错题本'],['results','成绩'],['analysis','学习分析']]
 
 const groups = [
   { title: '学习工作台', links: [
     { path: 'home', name: '学习仪表盘', icon: LayoutDashboard },
-    ...(hosted?[{path:'tasks',name:'今日学习任务',icon:CalendarCheck2},{path:'materials',name:'云端资料库',icon:FolderOpen}]:[]),
+    ...(hosted?[{path:'tasks',name:'今日学习任务',icon:CalendarCheck2},{path:'materials',name:'云端资料库',icon:FolderOpen},{path:'records',name:'学习记录',icon:History}]:[]),
     { path: 'library', name: '科目与试卷', icon: BookOpen },
     { path: 'import', name: '题目导入', icon: Import },
     ...(hosted ? [{ path: 'cloud', name: '聊天导入', icon: CloudDownload }] : []),
@@ -197,14 +198,15 @@ function App() {
     case 'home': content = <Home today={today} scene={appearance.scene} />; break
     case 'materials': content = hosted&&Materials?<Suspense fallback={<p>正在打开资料库…</p>}><Materials key={route} focus={first} position={Number(second)||1}/></Suspense>:missing;break
     case 'tasks': content = hosted&&Planner?<Suspense fallback={<p>正在打开学习清单…</p>}><Planner key={route} focus={first}/></Suspense>:missing;break
+    case 'records': content=hosted&&Records?<Suspense fallback={<p>正在打开学习记录…</p>}><Records key={route} sync={review.sync}/></Suspense>:missing;break
     case 'library': content = <LibraryPage initialSubject={first} initialPaper={params.get('paper')} key={route} />; break
     case 'import': content = <ImportPage params={params} key={route} />; break
     case 'cloud': content = hosted ? <ChatImports {...cloudSync} desktop={desktop} /> : missing; break
     case 'attempt': content = attempt ? <AttemptPage attempt={attempt} key={attempt.id} /> : missing; break
-    case 'print': content = attempt ? <PrintPage attempt={attempt} key={attempt.id} /> : missing; break
+    case 'print': content = attempt?.submittedAt ? <PrintPage attempt={attempt} key={attempt.id} /> : missing; break
     case 'results': content = <ResultsPage key={route} attemptId={first} tab={params.get('tab') ?? ''} chosenGrade={params.get('grading') ?? undefined}/>; break
     case 'wrongs': content = <WrongsPage book={book} setBook={setBook}/>; break
-    case 'review': content = attempt && question ? <ReviewPage attempt={attempt} question={question} chosenGrade={params.get('grading') ?? undefined}
+    case 'review': content = attempt?.submittedAt && question ? <ReviewPage attempt={attempt} question={question} chosenGrade={params.get('grading') ?? undefined}
       scope={params.get('scope')} queue={book.current?.attemptId===first?book.current.questions:undefined} key={route} /> : missing; break
     case 'analysis': content = <AnalysisPage />; break
     case 'batch': content = <BatchPage initialMode={params.get('mode')} key={route} />; break

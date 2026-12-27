@@ -1,0 +1,5 @@
+.sl-hint{border:1px solid var(--line,#d9d5e1);border-radius:10px;margin:10px 0 14px;background:var(--surface,transparent);overflow:hidden}
+.sl-hint-toggle{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;color:inherit;text-align:left;padding:10px 12px;cursor:pointer}
+.sl-hint-toggle>span{font-size:12px;opacity:.7;margin-left:auto}.sl-hint-toggle[aria-expanded=true]>svg:last-child{transform:rotate(180deg)}
+.sl-hint-content{padding:0 12px 12px;display:grid;gap:10px}.sl-hint-content p{margin:0}.sl-hint-steps{display:flex;flex-wrap:wrap;gap:6px}.sl-hint-steps .active{border-color:currentColor;font-weight:600}
+.sl-hint-steps button:disabled{opacity:.5}.sl-hint-content .actions{justify-content:flex-start}.sl-hint [role=alert]{padding:8px 12px;color:#b34b4b}

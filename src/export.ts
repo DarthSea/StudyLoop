@@ -3,6 +3,7 @@ import { blankAnswer, isAnswered, maxScore, now, optionsFor, submissionSchema, v
 import { analysisPrompt, gradingPrompt, questionPrompt } from './protocol'
 import { summarize, type Row } from './analytics'
 import { getImages } from './storage'
+import { hintReport } from './hintModel'
 
 export const stringify = (value: unknown) => JSON.stringify(value, null, 2)
 const utf8 = 'charset=utf-8'
@@ -39,6 +40,7 @@ export async function copy(text: string) {
 }
 
 export async function submission(attempt: Attempt) {
+  if(!attempt.submittedAt)throw Error('交卷后才能导出含解答的答卷。')
   const answers = Object.values(attempt.answers)
   const data = await getImages(answers.flatMap(a => [...a.images, ...Object.values(a.parts).flatMap(p => p.images)]).map(image => image.id))
   const resolveImage = (img: { id: string; name: string; rotation: number }) => {
@@ -54,7 +56,7 @@ export async function submission(attempt: Attempt) {
       const a = attempt.answers[q.id] ?? blankAnswer()
       return { questionId: q.id, unanswered: !isAnswered(a), text: a.text, selected: a.selected, images: a.images.map(resolveImage),
         parts: q.parts.map(p => ({ id: p.id, text: a.parts[p.id]?.text ?? '', images: a.parts[p.id]?.images.map(resolveImage) ?? [] })) }
-    }), gradingPrompt,
+    }), gradingPrompt: gradingPrompt + (attempt.hintLog ? "\n\n以下提示记录仅用于学习分析，不影响原评分标准：\n"+hintReport(attempt) : ""),
   })
 }
 
