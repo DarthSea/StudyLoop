@@ -30,8 +30,8 @@ export function PanelHome() {
     } catch(e){setFailure(formatError(e))}
     finally{setBusy(false)}
   }
-  return <section className="flow">
-    <div className="toolbar wrap"><h1>聊天试卷</h1>
+  return <section className="flow room-panel">
+    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　CHAT</span><h1>聊天试卷</h1></div>
       <button className="btn" onClick={()=>void open()} disabled={busy}><RefreshCw size={15}/>刷新</button>
     </div>
     <Notice message={failure} kind="error"/>

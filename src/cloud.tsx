@@ -143,7 +143,7 @@ export function ChatImports({ status, sync, desktop }: ReturnType<typeof useClou
   const oldConflictIds = Object.keys(conflicts).filter(sequence => !rows.some(row => String(row.sequence) === sequence))
   return <>
     <div className="page-title">
-      <div><h1>聊天导入</h1><p>在聊天里使用 StudyLoop 保存试卷，网页会自动接收新题。</p></div>
+      <div><span className="section-index">STUDYLOOP　/　CHAT</span><h1>聊天导入</h1><p>在聊天里使用 StudyLoop 保存试卷，网页会自动接收新题。</p></div>
       <button className="btn primary" onClick={() => void sync()} disabled={status.busy}><RefreshCw size={17} />{status.busy ? '正在同步' : '立即同步'}</button>
     </div>
     <DesktopPanel desktop={desktop}/>
@@ -173,4 +173,3 @@ export function ChatImports({ status, sync, desktop }: ReturnType<typeof useClou
     </section>
   </>
 }
-

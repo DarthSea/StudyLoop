@@ -117,7 +117,14 @@ export function Empty({ icon, title, text, children }: { icon?: ReactNode; title
 
 export function Modal({ title, close, children, wide = false }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const dialog = ref.current; dialog?.showModal(); return () => { if (dialog?.open) dialog.close() } }, [])
+  useLayoutEffect(() => {
+    const dialog=ref.current, opener=document.activeElement
+    dialog?.showModal()
+    return () => {
+      if (dialog?.open) dialog.close()
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({preventScroll:true})
+    }
+  }, [])
   return <dialog ref={ref} aria-label={title} className={wide ? 'modal wide' : 'modal'} onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === ref.current) close() }}>
     <div className="modal-header"><h2>{title}</h2><button type="button" className="icon" onClick={close} aria-label="关闭"><X size={20} /></button></div>
     <div className="modal-body">{children}</div>
@@ -287,4 +294,3 @@ export function Badge({ children, tone = '' }: { children: ReactNode; tone?: str
 export function CheckLabel({ children, shown }: { children: ReactNode; shown: boolean }) {
   return <span className={shown ? 'complete' : 'muted'}>{shown && <Check size={15} />} {children}</span>
 }
-

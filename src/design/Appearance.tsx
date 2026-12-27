@@ -57,7 +57,7 @@ export function Swatches({palette,choose,full=false}:PaletteProps&{full?:boolean
       <input type="radio" name={full?'prefs-color':'header-color'} value={c.id} checked={palette===c.id}
         aria-label={c.label+(full?'方案':'配色')} onChange={()=>choose(c.id)}/>
       <span className="paint" aria-hidden="true">{palette===c.id&&<Check size={11} strokeWidth={3.2}/>}</span>
-      {full&&<strong>{c.label}</strong>}
+      {full?<strong>{c.label}</strong>:<span className="room-color-name">{c.label}</span>}
     </label>)}
   </div>
 }

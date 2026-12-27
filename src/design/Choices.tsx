@@ -3,10 +3,10 @@ import {useState,type ReactNode} from 'react'
 import './lucian-433.css'
 
 type Props={checked:boolean;change:(next:boolean)=>void;children:ReactNode}
-export function ArchiveSwitch({checked,change,children}:Props){
+export function Switch({checked,change,children,className='archive-option'}:Props & {className?:string}){
   const [pressed,press]=useState(false)
   const release=()=>press(false)
-  return <div className="ux u433 archive-option"><div className="u433-g">
+  return <div className={'ux u433 '+className}><div className="u433-g">
     <label className={'u433-row u433-sw-row'+(pressed?' is-press':'')}
       onPointerDown={e=>{if(e.button===0)press(true)}} onPointerUp={release} onPointerLeave={release} onPointerCancel={release}>
       {children}<input className="u433-in" type="checkbox" role="switch" checked={checked}
@@ -15,6 +15,7 @@ export function ArchiveSwitch({checked,change,children}:Props){
     </label>
   </div></div>
 }
+export {Switch as ArchiveSwitch}
 export function TickMark({checked,change,children}:Props){
   return <label className="ux u433-row sync-consent">
     <input className="u433-in" type="checkbox" checked={checked} onChange={e=>change(e.currentTarget.checked)}/>

@@ -9,7 +9,7 @@ export async function pdfReader(bytes:ArrayBuffer){
   const [{getDocument,GlobalWorkerOptions},{default:path}]=await Promise.all([import('pdfjs-dist'),import('pdfjs-dist/build/pdf.worker.min.mjs?url')])
   GlobalWorkerOptions.workerSrc=path
   return getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useSystemFonts:true,useWasm:false,disableAutoFetch:true,
-    disableStream:true,enableXfa:false,stopAtErrors:false,maxImageSize:26000000,isOffscreenCanvasSupported:false})
+    disableStream:true,enableXfa:false,stopAtErrors:false,maxImageSize:40000000,isOffscreenCanvasSupported:false})
 }
 export async function checkFile(f:File){
   if(!fileType(f.name))throw Error('请选择 PDF、DOCX、PNG、JPEG 或 WebP 文件。')

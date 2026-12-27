@@ -77,7 +77,7 @@ test('入口→云端计划→试卷→交卷→批改→刷新，另一个同�
     await p.getByLabel('预计时长（分钟）').fill('35');await click(p,'保存调整')
     await added.getByText('35 分钟').waitFor()
     await click(p,'归档任务 检查证明中的条件');await click(p,'确认')
-    await p.locator('.planner .seg').getByText('已归档').click()
+    await p.getByRole('tab',{name:/已归档/}).click()
     await click(p,'恢复任务 检查证明中的条件');await click(p,'确认')
     await p.goto(url+'/#tasks/'+task.taskId)
     await p.reload()

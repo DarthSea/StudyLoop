@@ -1,5 +1,6 @@
 import {memo,useId} from 'react'
 import {bind,type Motif} from './Bindings'
+import {bindingTone} from '../studio/Volumes'
 import {Engraving} from './Engravings'
 import type {Scope} from '../model'
 import './book.css'
@@ -53,7 +54,7 @@ export const Book=memo(function Book({subject,ordinal,small=false}:BookProps){
   const {title,subtitle,motif,hue,number}=bind(subject,ordinal)
   const {lines,size}=lettering(title)
   const ref=(type:string)=>'url(#'+id+type+')'
-  return <svg className={'bound-volume ink-'+hue+(small?' reduced-volume':'')} viewBox="0 0 184 250" aria-hidden="true" focusable="false">
+  return <svg data-cloth={bindingTone(subject,ordinal)} className={'bound-volume ink-'+hue+(small?' reduced-volume':'')} viewBox="0 0 184 250" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id={id+'back'}>
         <stop stopColor="#101021" stopOpacity=".27"/><stop offset=".027" stopColor="#fff" stopOpacity=".2"/>

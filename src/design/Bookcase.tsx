@@ -2,27 +2,19 @@
 import {useState,useLayoutEffect,useRef,useId,type KeyboardEvent} from 'react'
 import {Check,ChevronDown,Plus} from 'lucide-react'
 import type {Scope} from '../model'
+import {Edition} from '../studio/Volumes'
 import {Book} from './Book'
 import './lucian-308.css'
 import './bookcase.css'
 
 type Volume={subject:Scope;papers:number;chapters:number;ordinal:number}
 type Props={items:Volume[];selected:string;choose:(id:string)=>void;add:()=>void}
-function rects(root:HTMLElement){
-  const rr=root.getBoundingClientRect(),k=root.offsetWidth/(rr.width||1)
-  return Array.from(root.querySelectorAll<HTMLElement>('.u308-ph'),ph=>{
-    const r=ph.getBoundingClientRect()
-    return {ph,x:(r.left-rr.left)*k,y:(r.top-rr.top)*k,w:r.width*k,h:r.height*k}
-  })
-}
-
+import {useMorph} from '../studio/useMorph'
 export function Bookcase({items,selected,choose,add}:Props){
-  const [list,setList]=useState(false)
   const [expanded,setExpanded]=useState(false)
   const [cols,setCols]=useState(5)
   const box=useRef<HTMLElement>(null),grid=useRef<HTMLDivElement>(null)
-  const before=useRef<ReturnType<typeof rects>>([])
-  const running=useRef<Animation[]>([])
+  const {list,switchView}=useMorph(box)
   const id=useId()
   useLayoutEffect(()=>{
     const root=grid.current!
@@ -37,31 +29,6 @@ export function Bookcase({items,selected,choose,add}:Props){
   const all=expanded||items.length<=limit
   const visible=all?items:items.slice(0,limit)
   if(!all&&active>=limit)visible[limit-1]=items[active]
-  function switchView(next:boolean){
-    if(list===next||!box.current)return
-    before.current=rects(box.current)
-    setList(next)
-  }
-  useLayoutEffect(()=>{
-    const last=before.current
-    before.current=[]
-    if(!box.current||!last.length||matchMedia('(prefers-reduced-motion:reduce)').matches)return
-    const animations=running.current
-    rects(box.current).forEach((b,i)=>{
-      const a=last[i]
-      if(a?.ph!==b.ph||!b.w||!b.h)return
-      const sx=a.w/b.w,sy=a.h/b.h
-      animations.push(b.ph.animate([{
-        transform:'translate('+(a.x-b.x)+'px,'+(a.y-b.y)+'px) scale('+sx+','+sy+')',
-        borderRadius:(list?14/sx:10/sx)+'px'
-      },{transform:'none'}],{duration:560,delay:i*25,easing:'cubic-bezier(.3,1.15,.4,1)',fill:'backwards'}))
-      const text=b.ph.parentElement!.querySelector('.u308-tx')
-      if(list&&text)animations.push(text.animate([{opacity:0,transform:'translateX(-10px)'},{opacity:1,transform:'none'}],{
-        duration:320,delay:300+i*30,fill:'backwards'
-      }))
-    })
-    return ()=>{animations.forEach(a=>a.cancel());animations.length=0}
-  },[list])
   function move(e:KeyboardEvent<HTMLButtonElement>,pos:number){
     const rows=list?1:cols
     const jump:Record<string,number>={ArrowLeft:pos-1,ArrowRight:pos+1,ArrowDown:pos+rows,ArrowUp:pos-rows,Home:0,End:visible.length-1}
@@ -88,7 +55,7 @@ export function Bookcase({items,selected,choose,add}:Props){
           aria-label={s.name+'，'+meta+(s.archived?'，已归档':'')} title={s.name+(on?' · 再次点击查看全部试卷':'')}
           onClick={()=>choose(on?'':s.id)} onKeyDown={e=>move(e,i)}>
           <span className="u308-ph">
-            <Book subject={s} ordinal={ordinal}/>
+            {list?<Book subject={s} ordinal={ordinal} small/>:<Edition subject={s} ordinal={ordinal}/>}
           </span>
           <span className="u308-tx"><b>{s.name}</b><span>{meta}</span></span>
           <span className="shelf-total">{on&&<span className="shelf-tick"><Check size={11} strokeWidth={3}/></span>}{s.archived?'已归档 · ':''}{papers} 份试卷</span>

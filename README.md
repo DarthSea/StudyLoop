@@ -6,6 +6,12 @@
 
 **StudyLoop — An AI-powered learning workspace.** The standalone app runs without an AI API key; an optional authenticated Worker enables per-user MCP tools, tasks and cloud materials.
 
+## 3.1.0 · 同学试用版
+
+- 全站现代书房设计、优化的题库和答题布局、卡片/列表资料库、手写交互与扫描 PDF 显示修复。
+- 此版本不包含私人站的 BYR Docs 专属授权或下载入口；资料库提供已支持的手动文件上传，云端功能需要各自配置。通用外部资料源设置仍在开发计划中。
+- 试用请使用下方本地启动方式或公开演示；公开演示不连接任何私人站和真实题库。
+
 ## 当前正式版功能
 
 - 科目书架、紫藤/青岚配色、日间/夜间主题、分栏答题与手写图片。

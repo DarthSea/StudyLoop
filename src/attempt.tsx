@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, Bookmark, Check, ChevronLeft, Clock3, Clipboard, Download, FileJson, FileText, Flag, Image, Printer, Send, X } from 'lucide-react'
+import { ArrowLeft, Bookmark, ChevronLeft, Clock3, Clipboard, Download, FileJson, FileText, Flag, Image, Keyboard, PenLine, Printer, Send, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { account } from './storage'
+import {Answers} from './studio/Answers'
 import { HintPanel } from './hintPanel'
 import { examQuestions, recordHint, isRevealed, checkFrozen, summary as hintSummary, hintReport, type HintAction, type Target } from './hintModel'
 import { download } from './export'
@@ -181,7 +182,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing || e.keyCode === 229 || (e.target as Element)?.closest('input,textarea,select,[contenteditable],dialog')) return
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing || e.keyCode === 229 || (e.target as Element)?.closest('input,textarea,select,[contenteditable],dialog')) return
       const option = e.key.toUpperCase()
       if (!locked && optionsFor(q).some(x => x.id === option)) { e.preventDefault(); select(q, option) }
       if (e.key === 'ArrowLeft' && index > 0) { e.preventDefault(); navigate(index - 1) }
@@ -253,12 +254,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
     </>
   }
   function choices(item:Question,current:Answer){
-    return <div className="choice-list" role="group" aria-label="题目选项">
-      {optionsFor(item).map(option=><button key={option.id} type="button" aria-pressed={current.selected.includes(option.id)}
-        className={'choice '+(current.selected.includes(option.id)?'chosen':'')} onClick={()=>select(item,option.id)} disabled={locked||isRevealed(attempt,item.id)}>
-        <span className="letter">{option.id}</span><Markdown text={option.text}/>{current.selected.includes(option.id)&&<Check size={18} className="choice-check"/>}
-      </button>)}
-    </div>
+    return <Answers key={item.id} item={item} selected={current.selected} disabled={locked||isRevealed(attempt,item.id)} choose={id=>select(item,id)}/>
   }
   function questionArticle(item:Question,n:number) {
     const current=overlay[item.id] ?? attempt.answers[item.id] ?? blankAnswer()
@@ -368,8 +364,8 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
         <div className="exam-actions">
           {!locked && <>
             <div className="write-modes" aria-label="作答方式">
-              <button aria-pressed={handwriting} onClick={()=>{if(!handwriting)changeMode()}}>手写</button>
-              <button aria-pressed={!handwriting} onClick={()=>{if(handwriting)changeMode()}}>键盘</button>
+              <button aria-pressed={handwriting} onClick={()=>{if(!handwriting)changeMode()}}><PenLine size={15} aria-hidden/>手写</button>
+              <button aria-pressed={!handwriting} onClick={()=>{if(handwriting)changeMode()}}><Keyboard size={15} aria-hidden/>键盘</button>
             </div>
             <button className={'quiet-tool '+(answer.marked?'marked':'')} aria-label={answer.marked?'已标记':'标记待检查'} aria-pressed={answer.marked} title="标记待检查" onClick={()=>changeAnswer(a=>({...a,marked:!a.marked}))}>
               <Flag size={16}/><span>{answer.marked?'已标记':'标记待检查'}</span></button>
@@ -387,7 +383,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
           <option value="fixed">固定材料</option><option value="inline">题下连写</option><option value="all">整卷连写</option>
         </select>
         <InkToolbar tools={tools}/>
-        <small>{fixedChoice?'选择左侧选项，右侧自由演算':'用笔书写，滚轮翻页'}</small>
+        <small>{tools.pen.tool==='hand'?'拖动纸面翻页':tools.finger?'手指可落笔，选「拖动」翻页':fixedChoice?'左侧选答案，右侧打草稿':'笔或鼠标书写，手指翻页'}</small>
       </div>}
       <div className={'exam-spread'+(collapsed?' folded':'')+(paper?' ink-spread':'')+(inline?' ink-inline':'')} id="active-question" key={continuous && paper?'all/':q.id}>
         {!inline && <section className="exam-pane question-pane">
@@ -533,4 +529,3 @@ export function PrintPage({ attempt }: { attempt: Attempt }) {
     </article>
   </div>
 }
-

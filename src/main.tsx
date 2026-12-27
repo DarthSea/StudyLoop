@@ -35,6 +35,11 @@ import './reviewWriting.css'
 import './design/lucian.css'
 import './design/theme.css'
 import './design/palette.css'
+import {LightMode} from './studio/LightMode'
+import './studio/shell.css'
+import './studio/desk.css'
+import './studio/pages.css'
+import './studio/writing.css'
 
 const Materials=import.meta.env.MODE==='hosted'?lazy(()=>import('./learning/Materials')):null
 const Records=import.meta.env.MODE==='hosted'?lazy(()=>import('./learning/Records')):null
@@ -42,21 +47,25 @@ const Planner=import.meta.env.MODE==='hosted'?lazy(()=>import('./learning/Planne
 const shortcuts = [['home','首页'],...(hosted?[['tasks','今日任务'],['materials','资料库']]:[]),['library','题库'],...(hosted?[['records','学习记录']]:[]),['wrongs','错题本'],['results','成绩'],['analysis','学习分析']]
 
 const groups = [
-  { title: '学习工作台', links: [
-    { path: 'home', name: '学习仪表盘', icon: LayoutDashboard },
-    ...(hosted?[{path:'tasks',name:'今日学习任务',icon:CalendarCheck2},{path:'materials',name:'云端资料库',icon:FolderOpen},{path:'records',name:'学习记录',icon:History}]:[]),
-    { path: 'library', name: '科目与试卷', icon: BookOpen },
-    { path: 'import', name: '题目导入', icon: Import },
-    ...(hosted ? [{ path: 'cloud', name: '聊天导入', icon: CloudDownload }] : []),
-    { path: 'results', name: '成绩与批改', icon: FileCheck2 },
-    { path: 'wrongs', name: '错题本', icon: NotebookPen },
-    { path: 'analysis', name: '学习分析', icon: ChartNoAxesCombined },
-  ] }, { title: '数据与设置', links: [
-    { path: 'batch', name: '批量导出', icon: ArrowDownToLine },
-    { path: 'protocol', name: 'AI 对接协议', icon: CircleHelp },
-    { path: 'settings', name: '设置与备份', icon: Settings },
-  ] },
+  {title:'工作台',links:[
+    {path:'home',name:'学习首页',icon:LayoutDashboard},
+    ...(hosted?[{path:'tasks',name:'今日任务',icon:CalendarCheck2}]:[]),
+    {path:'library',name:'题库',icon:BookOpen},
+    ...(hosted?[{path:'materials',name:'资料库',icon:FolderOpen}]:[]),
+  ]},{title:'复习与进度',links:[
+    {path:'results',name:'成绩与批改',icon:FileCheck2},
+    {path:'wrongs',name:'错题本',icon:NotebookPen},
+    ...(hosted?[{path:'records',name:'学习记录',icon:History}]:[]),
+    {path:'analysis',name:'学习分析',icon:ChartNoAxesCombined},
+  ]},{title:'管理',links:[
+    {path:'import',name:'题目导入',icon:Import},
+    ...(hosted?[{path:'cloud',name:'聊天导入',icon:CloudDownload}]:[]),
+    {path:'batch',name:'批量导出',icon:ArrowDownToLine},
+    {path:'protocol',name:'AI 对接协议',icon:CircleHelp},
+    {path:'settings',name:'设置与备份',icon:Settings},
+  ]},
 ]
+const index=groups.flatMap(g=>g.links)
 const currentRoute = () => location.hash.slice(1) || (reviewDemo ? 'review/ink-trial/tree' : inkDemo ? 'attempt/ink-trial' : inPanel ? 'panel' : 'home')
 
 function App() {
@@ -90,7 +99,17 @@ function App() {
       setFocusSidebar(false)
     }
   },[menu,focusSidebar])
-  const [pinned,setPinned] = useState(()=>{try{return sessionStorage.getItem('studyloop-pin')==='1'}catch{return false}})
+  const wide='(min-width:1080px)'
+  const [desktopWidth,setWidth]=useState(()=>matchMedia(wide).matches)
+  useEffect(()=>{
+    const media=matchMedia(wide)
+    const sync=()=>{setWidth(media.matches);setMenu(false)}
+    media.addEventListener('change',sync)
+    return ()=>media.removeEventListener('change',sync)
+  },[])
+  const [pinned,setPinned] = useState(()=>{try{return sessionStorage.getItem('studyloop-pin')!=='0'}catch{return true}})
+  const [current]=route.split(/[/?]/)
+  const docked=pinned&&desktopWidth&&!inPanel&&!['attempt','review','print'].includes(current)
   const hover = useRef(0)
   const cancelHover = () => window.clearTimeout(hover.current)
   const setPin = (active:boolean) => {
@@ -99,13 +118,16 @@ function App() {
   }
   useEffect(()=>{
     const close=(e:KeyboardEvent)=>{
-      if (e.key==='Escape' && !e.isComposing && (menu || pinned) && !document.querySelector('dialog[open]')) {
-        cancelHover();setPin(false);setMenu(false); document.getElementById('show-sidebar')?.focus()
+      if (e.key==='Escape' && !e.defaultPrevented && !e.isComposing && (menu || (docked && document.getElementById('navigation')?.contains(document.activeElement))) && !document.querySelector('dialog[open]')) {
+        cancelHover()
+        if(docked)setPin(false)
+        setMenu(false)
+        requestAnimationFrame(()=>document.getElementById('show-sidebar')?.focus({preventScroll:true}))
       }
     }
     window.addEventListener('keydown',close)
     return ()=>{cancelHover();window.removeEventListener('keydown',close)}
-  },[menu,pinned])
+  },[menu,docked])
   const {notify:toast,region}=useNotifications(Boolean(state))
   usePlanProgress(state,toast)
   const go = useCallback((path: string) => {
@@ -218,34 +240,34 @@ function App() {
   const toggleTheme=()=>void apply(s=>({...s,theme:theme?'light':'dark'})).catch(e=>toast(formatError(e),true))
   const writing = page === 'attempt' && attempt && !attempt.submittedAt
   const compact = page==='attempt' || page==='review' || page==='print'
-  const visible = menu || pinned
+  const visible = menu || docked
   const dismiss = () => { cancelHover(); setMenu(false) }
-  const close = () => { setPin(false);dismiss(); document.getElementById('show-sidebar')?.focus() }
+  const close = () => { if(docked)setPin(false);dismiss(); requestAnimationFrame(()=>document.getElementById('show-sidebar')?.focus({preventScroll:true})) }
   const home = inPanel ? 'panel' : 'home'
   const mark = <Mark/>
   return <context.Provider value={{ state, go, apply, toast, setState }}>
-    <div data-page={page} className={'app mist ' + (appearance.scene?'':'plain ') + (page==='print'?'printing ':'') + (writing?'writing ':'') + (page==='review'?'reviewing ':'') + (inPanel?'panel-app':'') + (inkDemo?' trial-view':'')}>
+    <div data-page={page} className={'app mist room '+(docked?'docked ':'') + (appearance.scene?'':'plain ') + (page==='print'?'printing ':'') + (writing?'writing ':'') + (page==='review'?'reviewing ':'') + (inPanel?'panel-app':'') + (inkDemo?' trial-view':'')}>
       {!visible && <div className="nav-edge" aria-hidden="true" onPointerEnter={e=>{
         if(e.pointerType==='mouse') { cancelHover();hover.current=window.setTimeout(()=>setMenu(true),115) }
       }} onPointerLeave={cancelHover} onClick={()=>setMenu(true)}><ChevronRight size={13}/></div>}
-      {menu && !pinned && <button tabIndex={-1} className="nav-overlay" aria-label="收起导航" onClick={dismiss}/>}
+      {menu && !docked && <button tabIndex={-1} className="nav-overlay" aria-label="收起导航" onClick={dismiss}/>}
       <aside className={'sidebar '+(visible?'open':'')} id="navigation" inert={!visible}
         onPointerEnter={cancelHover}
-        onPointerLeave={e=>{if (e.pointerType==='mouse' && !pinned && !e.currentTarget.matches(':focus-within')) {
+        onPointerLeave={e=>{if (e.pointerType==='mouse' && !docked && !e.currentTarget.matches(':focus-within')) {
           cancelHover();hover.current=window.setTimeout(()=>setMenu(false),240)
         }}}>
-        <div className="toolbar"><a href={'#'+home} className="wordmark" onClick={()=>go(home)}>{mark}</a>
+        <div className="toolbar"><a href={'#'+home} className="wordmark" onClick={()=>go(home)}><span className="room-seal">S</span><span>StudyLoop</span></a>
           <button type="button" className="icon" aria-label="关闭侧栏" onClick={close}><X size={18}/></button>
         </div>
-        <nav aria-label="主要导航">
+        <nav aria-label={docked?"快捷导航":"主要导航"}>
           {inPanel && <div className="nav-group"><a href="#panel" onClick={dismiss} aria-current={page==='panel'?'page':undefined}><CloudDownload size={18}/>聊天试卷</a></div>}
           {groups.map(group=><div className="nav-group" key={group.title}><p>{group.title}</p>
             {group.links.map(({path,name,icon:Icon})=><a key={path} href={'#'+path} aria-current={active===path?'page':undefined} onClick={dismiss}><Icon size={17} strokeWidth={1.8}/><span>{name}</span></a>)}
           </div>)}
           <div className="nav-group"><p>我的科目</p>{state.subjects.map((s,i)=>!s.archived&&<a key={s.id} href={'#library/'+s.id} onClick={dismiss}><Book subject={s} ordinal={i} small/><span>{s.name}</span></a>)}</div>
         </nav>
-        <button className="sidebar-bottom" aria-pressed={pinned} onClick={()=>{ setPin(!pinned); setMenu(true) }}>
-          {pinned?<PinOff size={17}/>:<Pin size={17}/>}<span>{pinned?'取消固定':'固定侧栏'}</span>
+        <button className="sidebar-bottom" hidden={!desktopWidth||compact||inPanel} aria-pressed={docked} onClick={()=>{setPin(!docked);setMenu(docked)}}>
+          {docked?<PinOff size={17}/>:<Pin size={17}/>}<span>{docked?'取消固定':'固定侧栏'}</span>
         </button>
         <a className="local-workspace" href="#settings" onClick={dismiss}><HardDrive size={15}/>本地工作区</a>
       </aside>
@@ -253,18 +275,19 @@ function App() {
         <header className="topbar">
           <div className="breadcrumbs">
             <button className="icon mobile-menu" id="show-sidebar" aria-controls="navigation" aria-expanded={visible} aria-label="打开侧栏" onClick={e=>{cancelHover();setMenu(true);setFocusSidebar(e.detail===0)}}><PanelLeft size={19}/></button>
-            <a className="wordmark" href={inkDemo ? location.pathname : '#'+home} title={inkDemo?'退出试写':'StudyLoop'}>{mark}</a>
+            {docked?<div className="room-crumb"><a href="#home">个人空间</a><span>/</span><strong>{index.find(x=>x.path===page)?.name}</strong></div>:<a className="wordmark" href={inkDemo ? location.pathname : '#'+home} title={inkDemo?'退出试写':'StudyLoop'}>{mark}</a>}
             {inkDemo && <a className="exit-trial" href={location.pathname}>退出试写</a>}
             {inPanel && <small className="panel-version">v{panelVersion}</small>}
             {compact && attempt && <><span className="crumb-divider">/</span>
               <span className="crumb-label" title={attempt.snapshot.subject.name+' / '+attempt.snapshot.section.name}>{attempt.snapshot.subject.name}　/　{attempt.snapshot.section.name}</span></>}
           </div>
-          {!compact&&<nav className="quick-links" aria-label="快捷导航">
+          {!compact&&!docked&&<nav className="quick-links" aria-label="快捷导航">
             {shortcuts.map(([path,name])=><a key={path} href={'#'+path} aria-current={active===path?'page':undefined}>{name}</a>)}
           </nav>}
           <div className="actions head-actions">
             {!compact&&<button className="find-trigger" aria-label="搜索试卷" onClick={()=>setSearch(true)}><Search size={16}/><span>搜索试卷</span><kbd>{mac?'⌘ K':'Ctrl K'}</kbd></button>}
             <Swatches palette={appearance.palette} choose={appearance.choose}/>
+            {!compact&&!inPanel&&<LightMode/>}
             <button className="icon theme-switch" aria-label="切换浅色或深色模式" title={theme?'切换到白天模式':'切换到夜晚模式'} onClick={toggleTheme}>{theme?<Sun size={19}/>:<Moon size={18}/>}</button>
             {!writing&&<a className="icon pref-link" href="#settings" title="个人工作区设置" aria-label="个人工作区设置"><Settings size={18}/></a>}
             {writing&&<div id="exam-controls"/>}
@@ -285,4 +308,3 @@ const root = createRoot(document.getElementById('root')!)
 void selectLibrary().then(() => root.render(<App />)).catch((error) => {
   root.render(<div className="boot"><h1>StudyLoop</h1><p>{inPanel?'面板连接失败。请从聊天中的原站链接打开。'+formatError(error):'暂时无法确认当前登录账号。请检查网络或重新登录后再打开。'}</p><button className="btn" onClick={() => location.reload()}>重试</button></div>)
 })
-

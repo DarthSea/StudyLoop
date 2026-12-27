@@ -49,7 +49,7 @@ function Metrics({ data }: { data: Data }) {
   ]
   return <div className="metric-grid">{statistics.map(({ label, icon: Icon, value, unit, hint }) => <article className="metric" key={label} title={hint}>
     <div className="metric-label"><Icon size={17} />{label}</div>
-    <div className="metric-value">{value}<span>{unit}</span></div>
+    <div className="metric-value">{value}<span>{unit}</span></div><small className="metric-note">{hint}</small>
   </article>)}</div>
 }
 
@@ -75,7 +75,7 @@ export function AnalysisPage() {
   const data = summarize(learningRows(state, filter), state)
   const minutes = Math.round(data.timeMs / 60000)
   return <>
-    <div className="page-title"><div><h1>学习数据分析</h1></div><button className="btn" onClick={() => go('batch')}><ArrowDownToLine size={16} />导出分析数据</button></div>
+    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　INSIGHTS</span><h1>学习数据分析</h1><p>按科目和时间查看表现，点击下方筛选项缩小范围。</p></div><button className="btn" onClick={() => go('batch')}><ArrowDownToLine size={16} />导出分析数据</button></div>
     <section className="card slim"><FilterBar value={filter} change={setFilter} detail /></section>
     <Metrics data={data} />
     <div className="split dashboard-layout">
@@ -123,7 +123,7 @@ export function BatchPage({ initialMode }: { initialMode: string | null }) {
     finally { setBusy(false) }
   }
   return <>
-    <div className="page-title"><div><h1>批量导出中心</h1><p>选择多科目学习记录，生成可直接交给 AI 分析的数据。</p></div></div>
+    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　EXPORT</span><h1>批量导出中心</h1><p>选择多科目学习记录，生成可直接交给 AI 分析的数据。</p></div></div>
     <section className="card flow"><h2>导出模式</h2>
       <div className="mode-options three">{([
         ['full', '完整模式', '题目、作答、图片、批改与订正历史'],
@@ -154,4 +154,3 @@ export function BatchPage({ initialMode }: { initialMode: string | null }) {
     </section>
   </>
 }
-

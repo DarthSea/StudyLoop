@@ -31,6 +31,11 @@ export function Palette({close,toggle}:{close:()=>void;toggle:()=>void}) {
         subject:p.subjectId,
         run:()=>go(a?'attempt/'+a.id:'library/'+p.subjectId+'?paper='+p.id)}
     }),
+    ...(import.meta.env.MODE==='hosted'?[
+      {g:'快捷操作',n:'打开今日任务',ic:'doc' as const,run:()=>go('tasks')},
+      {g:'快捷操作',n:'查看资料库',ic:'doc' as const,run:()=>go('materials')},
+      {g:'快捷操作',n:'打开学习记录',ic:'doc' as const,run:()=>go('records')},
+    ]:[]),
     {g:'快捷操作',n:'导入试卷',ic:'plus',run:()=>go('import')},
     {g:'快捷操作',n:'切换深浅色',ic:'moon',run:toggle},
     {g:'快捷操作',n:'打开错题本',ic:'doc',run:()=>go('wrongs')},

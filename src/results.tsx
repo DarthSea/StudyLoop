@@ -4,6 +4,8 @@ import { useApp } from './context'
 import { checkGrade, correctionsFor, formatDate, formatError, gradeSchema, gradeStatus, id, isAnswered, maxScore, names, now, optionsFor, parseInput, sum, type Attempt, type Correction, type Grade, type Question } from './model'
 import { Badge, Editor, Empty, ImageGallery, Markdown, Modal, Notice, QuestionBody, type NewImage } from './ui'
 import { copy, stringify } from './export'
+import {Cover} from './design/Shelf'
+import {bindingTone} from './studio/Volumes'
 import { AnswerExport } from './attempt'
 import { ReviewStatus } from './review'
 import { partScoreable, reviewStates } from './model'
@@ -27,10 +29,19 @@ export function ResultsPage({ attemptId, tab, chosenGrade }: { attemptId?: strin
   const [status, filterStatus] = useState('')
   const entries = [...state.attempts].reverse().filter(a => (!subject || a.snapshot.subject.id === subject)
     && (!status || (status === 'draft' ? !a.submittedAt : status === 'waiting' ? a.submittedAt && !state.grades.some(g => g.attemptId === a.id) : state.grades.some(g => g.attemptId === a.id))))
+  const subjectAttempts=state.attempts.filter(a=>!subject||a.snapshot.subject.id===subject)
+  const graded=new Set(state.grades.map(g=>g.attemptId))
+  const waiting=subjectAttempts.filter(a=>a.submittedAt&&!graded.has(a.id)).length
+  const ongoing=subjectAttempts.filter(a=>!a.submittedAt).length
   const current = state.attempts.find(a => a.id === attemptId)
   if (current?.submittedAt) return <AttemptResults key={current.id} attempt={current} initial={tab} chosenGrade={chosenGrade}/>
   return <>
-    <div className="page-title"><div><h1>成绩与批改</h1><p>查看交卷记录，导入批改，追踪每次评分。</p></div></div>
+    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　ASSESSMENT</span><h1>成绩与批改</h1><p>按答卷查看分数、批改版本和订正记录。</p></div>
+      <div className="result-counts" role="group" aria-label="按答卷状态筛选">
+        {([['draft','作答中',ongoing],['waiting','待批改',waiting],['graded','已批改',subjectAttempts.length-ongoing-waiting]] as const).map(([key,name,n])=>
+          <button key={key} type="button" aria-pressed={key===status} onClick={()=>filterStatus(key===status?'':key)}><strong>{n}</strong>{name}</button>)}
+      </div>
+    </div>
     <section className="card flow">
       <div className="toolbar wrap"><h2>答卷记录</h2><div className="actions">
         <select aria-label="筛选科目" value={subject} onChange={e => filterSubject(e.target.value)}><option value="">全部科目</option>{state.subjects.map(s => <option value={s.id} key={s.id}>{s.name}</option>)}</select>
@@ -40,9 +51,10 @@ export function ResultsPage({ attemptId, tab, chosenGrade }: { attemptId?: strin
       <div className="paper-list">{entries.map(a => {
         const grades = state.grades.filter(g => g.attemptId === a.id)
         const last = grades.at(-1)
-        return <div className="paper-row" key={a.id}>
-          <div className="paper-icon"><FileCheck2 size={19} /></div><div className="paper-description"><strong>{a.snapshot.exam.title}</strong>
+        return <div className="paper-row" data-cloth={bindingTone(a.snapshot.subject,0)} key={a.id}>
+          <Cover subject={a.snapshot.subject.id}/><div className="paper-description"><strong>{a.snapshot.exam.title}</strong>
             <div className="meta">{a.snapshot.subject.name} / {a.snapshot.section.name} · {formatDate(a.submittedAt ?? a.updatedAt)}</div>
+            {grades.length>1&&<small className="result-edition">{grades.length} 个批改版本</small>}
             {a.snapshot.exam.demo && <Badge tone="teal">示例题</Badge>}</div>
           <Badge tone={last ? 'teal' : ''}>{last ? `${sum(last.results.map(r => r.score))}/${maxScore(a.snapshot)} 分` : a.submittedAt ? '待批改' : '作答中'}</Badge>
           <button className="btn small" onClick={() => go((a.submittedAt ? 'results/' : 'attempt/') + a.id)}>{a.submittedAt ? '查看成绩' : '继续作答'}<ChevronRight size={15} /></button>
@@ -124,7 +136,7 @@ function AttemptResults({ attempt, initial, chosenGrade }: { attempt: Attempt; i
             <button className="text-button" onClick={()=>go('wrongs')}>查看错题本</button>
           </div>
         </div>
-        {grade.advice && <div className="part"><strong>学习建议</strong><Markdown text={grade.advice} /></div>}
+        {grade.advice && <div className="part grade-advice"><strong>学习建议</strong><Markdown text={grade.advice} /></div>}
         <div className="table-wrap"><table><thead><tr><th>题目</th><th>得分</th><th>批改状态</th><th>知识点</th><th /></tr></thead><tbody>
           {attempt.snapshot.exam.questions.map((q, i) => {
             const r = grade.results.find(r => r.questionId === q.id)!
@@ -376,4 +388,3 @@ export function ReviewPage({ attempt, question: q, chosenGrade, scope, queue }: 
     </div>
   </section>
 }
-

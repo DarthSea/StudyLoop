@@ -1,4 +1,5 @@
 // <!-- Lucian UX/UI Prompt #014 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#014 -->
+import {SlidingRange} from '../studio/SlidingRange'
 import {useCallback,useState,useEffect,useRef,type CSSProperties} from 'react'
 import {Plus,PenLine,CalendarDays,Clock3,FileText,MessagesSquare,RefreshCw,Archive,MessageCircle,RotateCcw,Copy,ChevronDown,BookOpen} from 'lucide-react'
 import {useApp} from '../context'
@@ -107,11 +108,8 @@ function Chat({task,edit}:{task?:Task;edit:()=>void}){
     <button className="text-link" onClick={()=>go('cloud')}><BookOpen size={16}/>查看聊天导入的试卷</button>
   </aside>
 }
-export default function Planner({focus}:{focus?:string}){
-  const {state,go,toast,apply}=useApp()
-  const [tasks,update]=useState<Task[]>([]),[view,filter]=useState<View>(focus?'全部':'今天'),[selected,pick]=useState(focus)
-  const [modal,show]=useState<Edit>(),[busy,load]=useState(true),[error,warn]=useState('')
-  const [start,begin]=useState<{paper:Paper;task:Task}>()
+function useTaskList(){
+  const [tasks,update]=useState<Task[]>([]),[busy,load]=useState(true),[error,warn]=useState('')
   const gen=useRef(0)
   const refresh=useCallback(async()=>{
     if(document.hidden)return
@@ -127,6 +125,14 @@ export default function Planner({focus}:{focus?:string}){
     void refresh()
     return ()=>{gen.current++;clearInterval(interval);events.forEach(e=>window.removeEventListener(e,refresh));document.removeEventListener('visibilitychange',refresh)}
   },[refresh])
+  return {gen,error,busy,tasks,update,refresh}
+}
+export default function Planner({focus}:{focus?:string}){
+  const {state,go,toast,apply}=useApp()
+  const [view,filter]=useState<View>(focus?'全部':'今天'),[selected,pick]=useState(focus)
+  const [modal,show]=useState<Edit>()
+  const [start,begin]=useState<{paper:Paper;task:Task}>()
+  const {gen,error,busy,tasks,update,refresh}=useTaskList()
   useEffect(()=>{
     if(!busy&&focus){
       const t=tasks.find(t=>t.id===focus)
@@ -174,10 +180,11 @@ export default function Planner({focus}:{focus?:string}){
           <button className="icon" aria-label="刷新任务" onClick={()=>void refresh()}><RefreshCw size={16}/></button>
           <div className="u014-ring" aria-hidden="true"><svg viewBox="0 0 48 48"><circle className="bg" cx="24" cy="24" r="20"/><circle className="fg" cx="24" cy="24" r="20"/></svg>
             <span className="u014-num">{n}/{count}</span><span className="u014-done"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4"/></svg></span></div></div>
-        <div className="seg" aria-label="清单范围">{options.map(v=><button key={v} aria-pressed={view===v} onClick={()=>{filter(v);pick(undefined)}}>{v} <span>{groups[v].length}</span></button>)}</div>
+        <SlidingRange label="清单范围" items={options.map(v=>v+' '+groups[v].length)} current={options.indexOf(view)}
+          choose={i=>{filter(options[i]);pick(undefined)}} panelId="task-list" rows=".plan-item"/>
         <Notice message={error} kind="error"/>
         {view==='今天'&&overdue.length>0&&<button className="text-link overdue" onClick={()=>filter('全部')}>另有 {overdue.length} 项已过期，查看全部</button>}
-        <ul className="u014-list">{items.map(t=>{
+        <ul className="u014-list" id="task-list" aria-label={view+'的任务'}>{items.map(t=>{
           const f=t.fields,done=completed(t)
           const paper=state.papers.find(p=>p.id===f.examId)
           const draft=state.attempts.findLast(a=>a.examId===f.examId&&!a.submittedAt&&!a.retryOf)
@@ -215,4 +222,49 @@ export default function Planner({focus}:{focus?:string}){
     {modal&&<Editor modal={modal} close={()=>show(undefined)} commit={commit}/>}
     {start&&<StartDialog paper={start.paper} taskLink={start.task.link} close={()=>begin(undefined)}/>}
   </div></div>
+}
+
+/** Same task feed, change schema and explicit confirmation as the full checklist. */
+export function Today({day}:{day:string}){
+  const {go,toast}=useApp()
+  const {gen,error,busy,tasks,update,refresh}=useTaskList()
+  const [modal,show]=useState<Edit>()
+  const items=tasks.filter(t=>!t.fields.archived&&t.fields.due===day)
+  const count=items.length,n=items.filter(completed).length
+  const minutes=items.reduce((v,t)=>v+(completed(t)?0:t.fields.minutes),0)
+  const overdue=tasks.filter(t=>!t.fields.archived&&t.fields.due<day&&!completed(t)).length
+  async function commit(v:PlanChange){
+    const saved=await service('tasks','save',v,taskSchema)
+    gen.current++
+    update(old=>old.map(x=>x.id===saved.id?saved:x))
+    show(undefined)
+    toast(saved.fields.done?'已完成「'+saved.fields.title+'」':'任务已重新打开')
+    void refresh()
+  }
+  return <div className="learning today-wrap">
+    <section className={'desk-today ux u014'+(count&&n===count?' is-all':'')} style={{'--p':n/(count||1)} as CSSProperties} aria-label="今日学习">
+      <div className="u014-head"><div><h2>今日学习</h2><div className="u014-sub" aria-live="polite">
+        <span>{busy?'正在读取清单…':error?'清单读取失败':count?'剩余 '+(count-n)+' 项 · 约 '+minutes+' 分钟':'今天还没有安排'}</span>
+        <span>今天的任务已全部完成</span>
+      </div></div>
+      <div className="u014-ring" aria-hidden="true"><svg viewBox="0 0 48 48"><circle className="bg" cx="24" cy="24" r="20"/><circle className="fg" cx="24" cy="24" r="20"/></svg>
+        <span className="u014-num">{n}/{count}</span><span className="u014-done"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4"/></svg></span></div></div>
+      {error?<button className="text-button" title={error} onClick={()=>void refresh()}>重新读取任务</button>:
+      <ul className="u014-list">{items.slice(0,3).map(t=>{
+        const f=t.fields,done=completed(t)
+        return <li key={t.id} className="u014-row">
+          <label title={done?'重新打开任务':'标为完成'}><input className="u014-in" type="checkbox" checked={done} aria-label={f.title}
+            onChange={()=>show({value:change(t,{done:!done}),confirm:done?'重新打开任务？':'确认完成任务？'})}/>
+            <span className="u014-box" aria-hidden="true"><svg viewBox="0 0 26 26"><path d="M7.5 13.5l3.8 3.8 7.4-8"/></svg></span>
+          </label>
+          <button className="u014-t" title={f.title} onClick={()=>go('tasks/'+t.id)}>{f.title}</button>
+          <span className="u014-tag" style={{'--k':done?'var(--teal-text)':f.priority==='高'?'var(--amber-text)':f.minutes>=30?'var(--teal-text)':'var(--violet-text)'} as CSSProperties}>{done?phase(t):f.priority==='高'?'重点':f.minutes+' 分钟'}</span>
+        </li>
+      })}</ul>}
+      {!busy&&!error&&!count&&<p className="desk-blank">从一道题或一章讲义开始，给今天留一个小目标。</p>}
+      <footer><span>{overdue?overdue+' 项已逾期':count>3?'另有 '+(count-3)+' 项':''}</span>
+      <button className="text-button" onClick={()=>go('tasks')}>{count?'全部任务':'安排今天'} <ChevronDown size={15}/></button></footer>
+    </section>
+    {modal&&<Editor modal={modal} close={()=>show(undefined)} commit={commit}/>}
+  </div>
 }

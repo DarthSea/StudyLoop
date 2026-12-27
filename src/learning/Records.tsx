@@ -1,3 +1,4 @@
+import {SlidingRange} from '../studio/SlidingRange'
 import {useState,useEffect,useMemo} from 'react'
 import {z} from 'zod'
 import {Archive,History,RefreshCw,ArrowRight,CalendarClock,ChevronRight,BookMarked,BookOpenText,PanelTopOpen,MessageCircle,CheckCircle2,FileCheck2,ExternalLink,FileJson} from 'lucide-react'
@@ -96,11 +97,10 @@ export default function Records({sync}:{sync:()=>Promise<void>}){
       <div className="record-column">
         <section className="card archive-card">
           <div className="title-row"><h2><Archive size={19}/>批改归档</h2>
-            <div className="seg"><button aria-pressed={!pendingOnly} onClick={()=>toggle(false)}>全部 {archived.length}</button>
-              <button aria-pressed={pendingOnly} onClick={()=>toggle(true)}>待批改 {pending.length}</button></div></div>
+            <SlidingRange label="批改范围" current={Number(pendingOnly)} choose={i=>toggle(!!i)} items={['全部 '+archived.length,'待批改 '+pending.length]} panelId="result-rows" rows=".archive-row"/></div>
           <div className="title-row caption"><span>按答卷和批改编号核对，保留历次评分。</span>
             <button className="text-link" disabled={loading} onClick={()=>refresh(true)}><RefreshCw size={14}/>{loading?'正在刷新':'同步批改'}</button></div>
-          {entries.slice(0,limit).map(a=>{
+          <div id="result-rows" role="tabpanel" aria-label={pendingOnly?'待批改':'全部答卷'}>{entries.slice(0,limit).map(a=>{
             const {subject,exam}=a.snapshot,g=latestGrade(state,a.id)
             return <div className="archive-row" key={a.id}>
               <Jacket subject={subject.id} name={subject.name}/><div className="attempt-name"><b>{exam.title}</b><small>{subject.name} · {formatDate(a.submittedAt!)}</small></div>
@@ -109,14 +109,14 @@ export default function Records({sync}:{sync:()=>Promise<void>}){
             </div>
           })}
           {!entries.length&&<div className="empty"><FileCheck2 size={28}/><p>{pendingOnly?'没有待批改的答卷。':'交卷后，从这里跟进批改和评分。'}</p></div>}
-          {entries.length>limit&&<button className="text-link show-more" onClick={()=>more(limit+12)}>查看更多答卷</button>}
+          </div>{entries.length>limit&&<button className="text-link show-more" onClick={()=>more(limit+12)}>查看更多答卷</button>}
         </section>
         <section className="card review-card"><div className="title-row"><h2><CalendarClock size={20}/>错题复习</h2>
-          <div className="seg"><button aria-pressed={!dueOnly} onClick={()=>filter(false)}>全部 {errors.length}</button><button aria-pressed={dueOnly} onClick={()=>filter(true)}>到期 {due.length}</button></div></div>
+          <SlidingRange label="复习范围" current={Number(dueOnly)} choose={i=>filter(!!i)} items={['全部 '+errors.length,'到期 '+due.length]} panelId="miss-rows" rows=".miss-row"/></div>
           <p className="caption">按到期日和出错次数排序。连续答对后，依次间隔 1、3、7、14 天复习。答错留在今天。</p>
-          {shown.slice(0,show).map(m=><MissRow key={m.key} m={m} onRetry={()=>retry(m)}/>)}
+          <div id="miss-rows" role="tabpanel" aria-label={dueOnly?'到期错题':'全部错题'}>{shown.slice(0,show).map(m=><MissRow key={m.key} m={m} onRetry={()=>retry(m)}/>)}
           {!shown.length&&<div className="empty"><CheckCircle2 size={28}/><p>{errors.length?'今天的错题已经复习完了。':'最近一次批改中未得满分的题目会出现在这里。'}</p></div>}
-          {shown.length>show&&<button className="text-link show-more" onClick={()=>extend(show+12)}>查看更多错题</button>}
+          </div>{shown.length>show&&<button className="text-link show-more" onClick={()=>extend(show+12)}>查看更多错题</button>}
         </section>
       </div>
       <aside className="card relay-card"><div className="title-row"><h2><History size={20}/>进度接力</h2>
@@ -131,7 +131,7 @@ export default function Records({sync}:{sync:()=>Promise<void>}){
           <div><div className="title-row"><b>{entry.count?'已动笔 '+entry.done+' / '+entry.count+' 题':'尚未开始'}</b>
             <small>{entry.task?(entry.task.fields.due<stamp?'已到期':dayLabel(entry.task.fields.due)+'到期'):entry.attempt?formatDate(entry.attempt.updatedAt)+' 保存':''}</small></div>
             {!!entry.count&&<progress aria-label="试卷进度" max={entry.count} value={entry.done}/>}</div>
-          <div className="next-question"><small><BookOpenText size={15}/>接下来</small><p>{entry.next}</p></div>
+          <div className="next-question"><small><BookOpenText size={15}/>接下来</small><Markdown text={entry.next}/></div>
           <div className="relay-actions"><button className="btn primary" onClick={()=>share(entry)}><PanelTopOpen size={16}/>预览接力摘要</button>
             <button className="btn" onClick={()=>go(entry.route)}>{entry.attempt?'继续练习':'打开任务'}<ArrowRight size={15}/></button></div>
           {entry.url&&<a className="text-link" href={entry.url} rel="noopener noreferrer" target="_blank"><MessageCircle size={15}/>打开来源聊天<ExternalLink size={14}/></a>}

@@ -19,7 +19,7 @@ export function ProtocolPage() {
     catch (error) { toast(formatError(error), true) }
   }
   return <>
-    <div className="page-title"><div><h1>AI 对接与格式协议</h1><p>通过复制和文件交换，把题库、答卷与 ChatGPT 接在一起。</p></div><button className="btn" onClick={() => go('import')}><Upload size={16} />去导入题目</button></div>
+    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　PROTOCOL</span><h1>AI 对接与格式协议</h1><p>通过复制和文件交换，把题库、答卷与 ChatGPT 接在一起。</p></div><button className="btn" onClick={() => go('import')}><Upload size={16} />去导入题目</button></div>
     <section className="card flow">
       <div className="tabs">{protocols.map((p, i) => <button key={p.title} className={index === i ? 'active' : ''} onClick={() => setIndex(i)}>{p.title}</button>)}</div>
       <div className="section-head"><div><h2>{protocol.purpose}</h2><p className="meta">{protocol.title} · Schema Version 1</p></div>
@@ -70,8 +70,8 @@ export function SettingsPage({appearance}:{appearance:Appearance}) {
     })
   }
   return <>
-    <div className="page-title"><div><h1>设置与备份</h1><p>管理显示主题和本地学习数据。</p></div></div>
-    <section className="card flow"><div className="section-head"><h2>外观</h2><Sun size={19} className="muted" /></div>
+    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　PREFERENCES</span><h1>设置与备份</h1><p>管理显示主题和本地学习数据。</p></div></div>
+    <section className="card flow theme-inspector"><div className="section-head"><h2>外观</h2><Sun size={19} className="muted" /></div>
       <h3>配色方案</h3>
       <Swatches full palette={appearance.palette} choose={appearance.choose}/>
       <h3>显示模式</h3>
@@ -84,7 +84,7 @@ export function SettingsPage({appearance}:{appearance:Appearance}) {
         <label className={appearance.scene?'on':''}><input type="radio" name="scene" checked={appearance.scene} onChange={()=>appearance.illustrate(true)}/><Mountain size={18}/>山水插画</label>
         <label className={!appearance.scene?'on':''}><input type="radio" name="scene" checked={!appearance.scene} onChange={()=>appearance.illustrate(false)}/><PanelTop size={18}/>纯色留白</label>
       </div>
-      <p className="meta">配色和首页背景保存在当前浏览器中。右上角色点可更换配色，月亮和太阳可切换昼夜。</p>
+      <p className="meta">配色和首页背景保存在当前浏览器中。顶部可随时切换配色和昼夜模式。</p>
     </section>
     <section className="card flow">
       <div className="section-head"><div><h2>备份与恢复</h2><p className="meta">答卷、批改、订正、图片和深浅色模式均包含在备份中。</p></div><Database size={19} className="muted" /></div>
@@ -124,4 +124,3 @@ export function SettingsPage({appearance}:{appearance:Appearance}) {
     </section>
   </>
 }
-

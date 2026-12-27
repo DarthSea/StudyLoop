@@ -1,3 +1,5 @@
+// The shared client chunk can be evaluated before main. Configure Zod before its schemas.
+import '../browserValidation'
 import {useEffect,useRef} from 'react'
 import {z} from 'zod'
 import {account} from '../storage'

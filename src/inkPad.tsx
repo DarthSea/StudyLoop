@@ -148,7 +148,9 @@ export function InkPad(props:Props) {
     }
   }
   function down(e:ReactPointer<HTMLCanvasElement>) {
-    if(gesture.current || expired(Date.now()) || e.pointerType==='touch' || ![0,2,5].includes(e.button))return
+    if(gesture.current || expired(Date.now()) || ![0,2,5].includes(e.button))return
+    const {finger,pen}=latest.current.tools
+    if(e.pointerType==='touch' && (!finger || !e.isPrimary || pen.tool==='hand'))return
     e.preventDefault()
     const el=e.currentTarget
     el.focus({preventScroll:true})
@@ -156,7 +158,6 @@ export function InkPad(props:Props) {
     if(!visible.current){visible.current=true;redraw()}
     const g:Gesture={id:e.pointerId,rect:el.getBoundingClientRect(),before:doc.current,changed:false,stamp:Date.now()}
     gesture.current=g
-    const {pen}=latest.current.tools
     if(pen.tool==='hand'){g.scrollY=e.clientY;return}
     if(pen.tool==='pen' && e.button===0 && !(e.buttons&32))g.stroke={color:pen.color,size:pen.size,points:[]}
     history();sample(e.nativeEvent,g)
@@ -225,12 +226,16 @@ export function InkPad(props:Props) {
     latest.current.tools.blur(draftKey)
     sync()
   },[value?.imageId,value?.height])
+  // Set this before contact. Pointer-down is too late to prevent native panning.
+  const touchAction=tools.finger && tools.pen.tool!=='hand' ? 'none' : 'pan-y pinch-zoom'
   return <div className="ink-pad">
     <div className={'ink-paper ink-'+tools.pen.paper} style={{aspectRatio:paperWidth+'/'+height,backgroundSize:tools.pen.paper==='rule'?'100% '+(lineHeight*100/height)+'%':(lineHeight*50/paperWidth)+'% '+(lineHeight*50/height)+'%'}}>
       <canvas ref={canvas} width="1" height="1" className={'ink-canvas '+tools.pen.tool} tabIndex={0}
         aria-label={label+'手写区'} onPointerDown={down} onPointerMove={move} onPointerUp={up} onLostPointerCapture={up}
         onPointerCancel={up} onContextMenu={e=>e.preventDefault()} onFocus={history}
-        onPointerEnter={e=>{e.currentTarget.style.touchAction=e.pointerType==='touch'?'pan-y':'none'}}/>
+        style={{touchAction}}
+        onPointerEnter={e=>{e.currentTarget.style.touchAction=e.pointerType==='pen'?'none':touchAction}}
+        onPointerLeave={e=>{e.currentTarget.style.touchAction=touchAction}}/>
       {empty && <span className="ink-placeholder">{props.scratch?'在这里演算':'在这里落笔'}</span>}
     </div>
     {props.scratch && <button type="button" className="scratch-clear" title="清空本题草稿，可撤销" disabled={empty}

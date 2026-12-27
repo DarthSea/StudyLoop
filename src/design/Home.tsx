@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react'
+import {lazy,Suspense,useMemo,useState} from 'react'
 import {ArrowRight,BookOpen,CalendarDays,Check,ChevronDown,ChevronLeft,ChevronRight,ChartSpline,Clock3,CircleCheck,NotebookPen,RotateCcw,Target,Upload,Layers,FileCheck2,PenLine,X,Info} from 'lucide-react'
 import {learningRows,summarize,withinDays,type Row} from '../analytics'
 import {useApp} from '../context'
@@ -11,6 +11,8 @@ import {Trend} from './Trend'
 import {Popup} from './Popup'
 import {Cover} from './Shelf'
 import {onSite} from '../reviewProtocol'
+import {Volumes} from '../studio/Volumes'
+const Today=import.meta.env.MODE==='hosted'?lazy(()=>import('../learning/Planner').then(m=>({default:m.Today}))):null
 function PaperRow({paper,draft}:{paper:Paper;draft?:Attempt}){
   const {state,go}=useApp()
   const subject=state.subjects.find(s=>s.id===paper.subjectId)?.name
@@ -128,19 +130,24 @@ export function Home({today,scene}:{today:Date;scene:boolean}){
     {name:'待巩固知识点',value:topics.length,unit:'项',icon:Layers,tone:'iris',click:()=>go('analysis'),hint:'查看知识点掌握情况'}
   ]
   return <>
-    <section className="morning">
-      {scene&&<div className="panorama" aria-hidden="true"><Landscape/></div>}
-      <div className="intro-copy">
-        <div className="day-stamp"><CalendarDays size={15} strokeWidth={1.9}/><time dateTime={dayKey(today)}>{today.getMonth()+1} 月 {today.getDate()} 日</time><i/>星期{'日一二三四五六'[today.getDay()]}</div>
-        <h1 aria-label={'学习仪表盘 · '+greeting(today.getHours())}>{greeting(today.getHours())}</h1>
-        {latest?<p><span title={latest.snapshot.exam.title}>{latest.snapshot.exam.title}</span><i/>已答 {answered} / {latest.snapshot.exam.questions.length} 题</p>:
-          <p>{papers.length?'选一份试卷，开始今天的练习。':'导入一份试卷，开始今天的练习。'}</p>}
-        <div className="morning-actions">
-          <button className="btn primary" onClick={()=>go(latest?'attempt/'+latest.id:library)}>{latest?'继续作答':'打开题库'}<ArrowRight size={17}/></button>
-          <button className="btn import-demo" onClick={()=>go('import')}><Upload size={16}/>导入试卷</button>
+    <div className={'room-intro'+(!onSite?' local-desk':'')}>
+      <section className="room-lead">
+        {scene&&<div className="morning etched-hills" aria-hidden="true"><Landscape/></div>}
+        <div className="desk-body">
+          <span className="room-day"><CalendarDays size={15}/><time dateTime={dayKey(today)}>{today.getMonth()+1} 月 {today.getDate()} 日　星期{'日一二三四五六'[today.getDay()]}</time></span>
+          <h1 aria-label={'学习仪表盘 · '+greeting(today.getHours())}>把学习，<br/>变成一件从容的事。</h1>
+          {latest?<p title={latest.snapshot.exam.title}>{latest.snapshot.exam.title}<span>已答 {answered} / {latest.snapshot.exam.questions.length} 题</span></p>:
+            <p>{papers.length?'选一份试卷，开始今天的练习。':'导入一份试卷，开始今天的练习。'}</p>}
+          <div className="desk-actions">
+            <button className="btn primary" onClick={()=>go(latest?'attempt/'+latest.id:library)}>{latest?'继续作答':'打开题库'}<ArrowRight size={16}/></button>
+            <button className="btn import-demo" onClick={()=>go('import')}><Upload size={16}/>导入试卷</button>
+          </div>
         </div>
-      </div>
-    </section>
+        {scene&&<div aria-hidden="true" className="desk-books"><i/><i/><i/><i/><i/></div>}
+      </section>
+      {onSite&&Today&&<Suspense fallback={<div className="desk-today">正在读取今日学习清单…</div>}><Today day={dayKey(today)}/></Suspense>}
+    </div>
+    <Volumes hosted={onSite}/>
     <section className="study-counts" aria-label="学习概览">
       {stats.map(({name,value,unit,icon:Icon,tone,click,hint})=><button key={name} className={'count '+tone} onClick={click} title={hint}>
         <span className="count-icon"><Icon size={23} strokeWidth={1.75}/></span>

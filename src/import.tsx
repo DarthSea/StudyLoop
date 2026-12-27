@@ -86,9 +86,9 @@ export function ImportPage({ params,prepared }: { params: URLSearchParams;prepar
     catch (error) { toast(formatError(error), true) }
   }
   return <>
-    <div className="page-title"><div><h1>{editing ? '编辑试卷' : '题目导入与编辑'}</h1><p>{editing ? editing.title : '粘贴 AI 生成的试卷，先校验并预览，再保存到题库。'}</p></div>
+    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　IMPORT</span><h1>{editing ? '编辑试卷' : '题目导入与编辑'}</h1><p>{editing ? editing.title : '粘贴 AI 生成的试卷，先校验并预览，再保存到题库。'}</p></div>
       <button className="btn" onClick={() => go('protocol')}><FileCode2 size={17} />查看协议</button></div>
-    <section className="card flow">
+    <section className="card flow import-sheet">
       {!editing?.chatSource?.cloud && <label className="field">来源聊天（选填）
         <input type="url" aria-label="来源聊天链接" placeholder="https://chatgpt.com/c/…　仅保存在本机" value={source} onChange={e => setSource(e.target.value)} />
       </label>}
@@ -194,4 +194,3 @@ function QuestionEditor({ question: q, change, error }: { question: DraftQuestio
     </details>
   </div>
 }
-

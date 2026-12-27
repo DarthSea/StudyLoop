@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
-import { ArrowDownToLine, BookOpen, ChevronRight, NotebookPen, Search } from 'lucide-react'
+import { ArrowDownToLine, ChevronRight, NotebookPen, Search } from 'lucide-react'
 import { learningRows, type Row } from './analytics'
 import { allFilters, formatDate, latestGrade, names } from './model'
 import { useApp } from './context'
 import { FilterBar } from './dashboard'
-import { FilterTray } from './design/Shelf'
+import {bindingTone} from './studio/Volumes'
+import { FilterTray,Cover } from './design/Shelf'
 import { Badge, Empty } from './ui'
 
 export const initialBook=()=>({
@@ -116,7 +117,7 @@ export function WrongsPage({book,setBook}:{book:Book;setBook:Dispatch<SetStateAc
     </div>
   }
   return <>
-    <div className="page-title"><div><h1>错题本</h1><p>{subjects.length} 个科目 · {sessions.length} 场作答 · {rows.length} 道错题</p></div>
+    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　REVIEW</span><h1>错题本</h1><p>{subjects.length} 个科目 · {sessions.length} 场作答 · {rows.length} 道错题</p></div>
       <button className="btn" onClick={()=>go('batch?mode=wrong')}><ArrowDownToLine size={16}/>导出错题</button></div>
     <section className="card flow book-filter" aria-label="错题筛选">
       <div className="book-lookup">
@@ -130,9 +131,9 @@ export function WrongsPage({book,setBook}:{book:Book;setBook:Dispatch<SetStateAc
     {subjects.map(subjectRows=>{
       const first=subjectRows[0], key=subjectKey(first), expanded=isOpen(key)
       const chapters=groups(subjectRows,r=>r.attempt.snapshot.chapter.id)
-      return <section key={key} className="card book-subject">
+      return <section key={key} data-cloth={bindingTone(first.attempt.snapshot.subject,0)} className="card book-subject">
         <h2><button className="book-trigger" aria-expanded={expanded} onClick={()=>toggle(key,expanded)}>
-          <ChevronRight size={17}/><BookOpen size={18}/><strong>{first.attempt.snapshot.subject.name}</strong>
+          <ChevronRight size={17}/><Cover subject={first.attempt.snapshot.subject.id}/><strong>{first.attempt.snapshot.subject.name}</strong>
           <span className="meta">{chapters.length} 章 · {subjectRows.length} 题</span>
         </button></h2>
         {expanded && chapters.map(chapterRows=>{

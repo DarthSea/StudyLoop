@@ -6,8 +6,10 @@ import { Badge, Modal, Notice } from './ui'
 import { downloadJSON } from './export'
 import { connected, inPanel } from './reviewProtocol'
 import { PaperTools } from './design/PaperTools'
-import { Book } from './design/Book'
-import { Cover } from './design/Shelf'
+import {Edition,bindingTone} from './studio/Volumes'
+import {CatalogIntro,readPhase,Score,useReadings} from './studio/Progress'
+import {latestGrade} from './model'
+
 import { CourseTree } from './design/CourseTree'
 import { PaperSearch } from './design/PaperSearch'
 import { RadioChoice, TickMark } from './design/Choices'
@@ -51,6 +53,7 @@ export function LibraryPage({ initialSubject = '', initialPaper }: { initialSubj
     setSection(path[2]?.id??'')
   }
   const catalog=useMemo(()=>state.papers.filter(p=>archived||!archivedPaper(state,p)),[state,archived])
+  const readings=useReadings(state)
   const volumes=useMemo(()=>{
     const counts=new Map(state.subjects.map((subject,ordinal)=>[subject.id,{subject,ordinal,papers:0,chapters:0}]))
     for(const p of catalog){
@@ -70,9 +73,9 @@ export function LibraryPage({ initialSubject = '', initialPaper }: { initialSubj
     if(sectionId&&!section)setSection('')
   },[subjectId,chapterId,sectionId,subject,chapter,section,state.subjects])
   return <>
-    <div className="page-title"><div><h1>科目与试卷</h1></div>
+    <CatalogIntro catalog={catalog} tools={
       <div className="actions"><button className="btn" onClick={() => setEdit({ level: 'subjects', action: 'change' })}><Plus size={17} />新建科目</button>
-      <button className="btn primary" onClick={() => go(`import${section ? '?section=' + section.id : ''}`)}><Upload size={16} />导入试卷</button></div></div>
+      <button className="btn primary" onClick={() => go(`import${section ? '?section=' + section.id : ''}`)}><Upload size={16} />导入试卷</button></div>}/>
     <div className="split library-layout">
       <CourseTree subjects={subjects} selection={selection} select={select} archived={archived} toggle={setArchived}
         edit={(level,item)=>setEdit({level,item,action:'change'})}
@@ -83,20 +86,27 @@ export function LibraryPage({ initialSubject = '', initialPaper }: { initialSubj
         <PaperSearch selection={selection} select={select} archived={archived} catalog={catalog}
           create={()=>go('import?manual=1'+(section?'&section='+section.id:''))}>
           {paper=>{
-            const ongoing = state.attempts.findLast(a => a.examId === paper.id && !a.submittedAt && !a.retryOf)
+            const reading = readings.get(paper.id)??{}
+            const {draft:ongoing,record}=reading
+            const graded=!ongoing&&record&&latestGrade(state,record.id)
             const row = snapshotOf(state, paper)
             return <>
-              <Cover subject={paper.subjectId}/><div className="paper-description">
+              <div className="paper-description" data-cloth={bindingTone(row.subject,0)}>
+                <div className="catalog-line"><span className="paper-subject">{row.subject.name}</span>
+                  <span className="paper-phase" data-phase={graded?'已批改':readPhase(reading)}>{graded?'已批改':record&&!ongoing?'待批改':readPhase(reading)}</span></div>
                 <div className="paper-heading">
                   <strong>{paper.title}</strong>
                   {paper.demo && <Badge>示例题</Badge>}
                   {archivedPaper(state, paper) && <Badge>已归档</Badge>}
                 </div>
-                <div className="meta">{row.subject.name} · {row.section.name} · {paper.kind} · {paper.questions.length} 题 · {maxScore(row)} 分</div>
+                <div className="meta">{row.chapter.name} · {row.section.name}</div>
+                <div className="paper-kinds"><b>{paper.kind}</b>{paper.questions.length} 题 · {maxScore(row)} 分{paper.minutes?' · '+paper.minutes+' 分钟':''}</div>
+                <Score value={reading} paper={paper}/>
               </div><div className="actions">
                 <PaperTools name={paper.title} download={()=>downloadJSON(paper.title+'.json', row)}
                   edit={()=>setEdit({level:'papers',item:{id:paper.id,name:paper.title,chapterId:paper.sectionId,archived:paper.archived},action:'change'})}/>
-                <button className="btn small" onClick={() => ongoing ? go('attempt/' + ongoing.id) : setStart(paper)}>{ongoing ? '继续作答' : '开始作答'}</button>
+                {record&&<button className="text-button paper-history" onClick={()=>go('results/'+record.id)}>查看成绩</button>}
+                <button className={'btn small'+(ongoing?' primary':'')} onClick={() => ongoing ? go('attempt/' + ongoing.id) : setStart(paper)}>{ongoing ? '继续作答' : '开始作答'}</button>
               </div>
             </>
           }}
@@ -214,7 +224,7 @@ function ScopeDialog({ edit, close, setEdit, apply, done }: { edit: Edit; close:
   return <Modal title={modalName} close={close}><form className="flow" onSubmit={e => { e.preventDefault(); void save(edit.action === 'delete' ? 'delete' : 'save') }}>
     {edit.action === 'delete' ? <p>确认删除「{item?.name}」？已经创建的答卷及批改历史仍可查看。</p> : <>
       <div className={level==='subjects'?'jacket-draft':'field-edit'}>
-        {level==='subjects'&&<Book subject={{id:item?.id??'new',name:name.trim()||'科目名称'}}
+        {level==='subjects'&&<Edition subject={{id:item?.id??'new',name:name.trim()||'科目名称'}}
           ordinal={item?state.subjects.findIndex(s=>s.id===item.id):state.subjects.length}/>}
         <label className="field">名称<input required maxLength={160} value={name} onChange={e => setName(e.target.value)}/></label>
       </div>
@@ -235,4 +245,3 @@ function ScopeDialog({ edit, close, setEdit, apply, done }: { edit: Edit; close:
     </div>
   </form></Modal>
 }
-

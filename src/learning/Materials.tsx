@@ -1,3 +1,6 @@
+import {LayoutGrid,List} from 'lucide-react'
+import {useMorph} from '../studio/useMorph'
+import './collection.css'
 import {useEffect,useState,useRef} from 'react'
 import {UploadCloud,Search,FileText,Image,FileType2,Trash2,Download,ChevronLeft,ChevronRight,BookOpenText,PanelTopOpen,PenLine,FileArchive,MessageSquareText,Expand,Shrink,ChevronDown,Paperclip,BookMarked,ArrowUpRight} from 'lucide-react'
 import {Hero,Dialog} from './Common'
@@ -28,18 +31,40 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
   const [mode,open]=useState<Mode>(null),[zoom,expand]=useState(false),[packing,pack]=useState('')
   const [remove,target]=useState<Material>(),[discard,confirm]=useState<Draft>(),[creating,create]=useState<Draft>()
   const detail=useRef<HTMLElement>(null)
+  const shelf=useRef<HTMLDivElement>(null)
+  const {list,switchView}=useMorph(shelf)
+  const [reading,read]=useState(!!focus)
+  const [format,chooseFormat]=useState('')
+  const prior=useRef(0)
+  function enterReader(){
+    if(!reading)prior.current=window.scrollY
+    read(true)
+  }
+  function back(){
+    read(false);expand(false)
+    requestAnimationFrame(()=>{
+      shelf.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({preventScroll:true})
+      window.scrollTo({top:prior.current})
+    })
+  }
+  useEffect(()=>{
+    if(reading&&!loading)requestAnimationFrame(()=>{
+      detail.current?.focus({preventScroll:true})
+      if(!matchMedia('(max-width:800px)').matches)window.scrollTo({top:0})
+    })
+  },[reading,loading])
   const readyFiles=all.filter(m=>m.status==='ready'),other=all.filter(m=>m.status!=='ready'),term=query.trim().toLowerCase()
   const match=(id:string)=>hits.find(h=>h.id===id)
   const files=readyFiles
-  const filtered=files.filter(m=>(!kind||m.kind===kind)&&(!subject||m.subject===subject)&&(!year||m.year===year)&&
+  const filtered=files.filter(m=>(!format||m.format===format)&&(!kind||m.kind===kind)&&(!subject||m.subject===subject)&&(!year||m.year===year)&&
     (!term||match(m.id)||term.split(/\s+/).every(word=>[m.title,m.filename,m.subject,m.kind,m.year,m.chapter,m.format].join(' ').toLowerCase().includes(word))))
   const current=filtered.find(f=>f.id===selected)??(focus===selected&&!files.some(f=>f.id===focus)?undefined:filtered[0])
   const pageNo=current?.id===selected&&page<=current.count?page:match(current?.id??'')?.position??1
-  function reset(){search('');choose('');chooseYear('');category('');find([])}
+  function reset(){chooseFormat('');search('');choose('');chooseYear('');category('');find([])}
   const close=()=>{if(!working){open(null);target(undefined);confirm(undefined)}}
   function locate(id:string,n=1,scroll=true){
     if(!files.some(f=>f.id===id)){notify('找不到原件，可能已移除。',true);return}
-    select(id);go(n);expand(false)
+    enterReader();select(id);go(n);expand(false)
     if(scroll&&matchMedia('(max-width:800px)').matches)requestAnimationFrame(()=>detail.current?.scrollIntoView({block:'start'}))
   }
   async function load(){
@@ -73,7 +98,7 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
     const exists=files.some(f=>f.id===m.id)
     update(exists?all.map(f=>f.id===m.id?m:f):[m,...all])
     if(exists)setDrafts(drafts.map(d=>d.file===m.id?{...d,name:m.title,location:'《'+m.title+'》 · '+pageName(m,d.page)}:d))
-    close();reset();select(m.id);go(exists?pageNo:1);expand(false)
+    enterReader();close();reset();select(m.id);go(exists?pageNo:1);expand(false)
     notify((exists?'已更新':'已保存')+'「'+m.title+'」')
   }
   async function exportAll(){
@@ -94,7 +119,7 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
       const key=remove?{id:remove.id,revision:remove.revision}:{id:discard!.id}
       await service('materials',remove?'remove':'discard',key,z.object({deleted:z.boolean()}))
       if(remove){
-        update(all.filter(f=>f.id!==remove.id));setDrafts(drafts.filter(d=>d.file!==remove.id));reset();select('');go(1);expand(false)
+        update(all.filter(f=>f.id!==remove.id));setDrafts(drafts.filter(d=>d.file!==remove.id));reset();select('');go(1);expand(false);read(false)
         notify('云端原件和关联索引已删除。')
       }else{setDrafts(drafts.filter(d=>d.id!==discard!.id));notify('草稿已删除。')}
       open(remove?null:'drafts')
@@ -109,33 +134,54 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
     <ImportPage params={new URLSearchParams()} prepared={{name:from.title,subject:from.subject,chapter:from.chapter,text:creating.text,citations:[reference(from,creating.page,creating.type)]}}/></div>
   return <div className="learning"><div className="lab">
     <Hero title="云端资料库" tag="私人资料 · 仅自己可见" summary={loading?'正在读取资料目录…':failed?'暂时无法读取目录。':files.length?'共 '+files.length+' 份资料，覆盖 '+subjects.length+' 门科目。可检索正文，按页或段落引用。':'保存讲义、试卷与笔记，从原文开始练习。'}>
-      <button className="btn primary" disabled={loading||!!failed||!available||!!packing} onClick={()=>open('upload')}><UploadCloud size={18}/>上传资料</button>
+        <button className="btn primary" disabled={loading||!!failed||!available||!!packing} onClick={()=>open('upload')}><UploadCloud size={18}/>上传资料</button>
     </Hero>
     {(failed||!loading&&!available||other.length>0||!!focus&&focus===selected&&!current&&!loading)&&<div className="card material-error stack">
       {failed?<p role="alert">{failed}</p>:!available?<p role="alert">私人原件存储未就绪，暂时无法上传或下载。</p>:focus&&focus===selected&&!current?<p>找不到所引用的原件。可能已经删除，试卷上的出处仍会保留。</p>:null}
       {other.map(m=><div className="bar" key={m.id}><span>{m.title} · {m.status==='deleting'?'删除待重试':'上传待核实'}</span>
         <button className="text-link" onClick={()=>{target(m);open('remove')}}>{m.status==='deleting'?'重试删除':'清理未完成上传'}</button></div>)}
       <button className="text-link" onClick={load}>刷新资料库</button></div>}
-    <div className="material-grid">
+    {!reading&&!!files.length&&<div className="library-switch">
+      <div className="u308-vs" role="group" aria-label="资料视图">
+        <button className="u308-v" aria-label="卡片视图" aria-pressed={!list} onClick={()=>switchView(false)}><LayoutGrid size={15}/>卡片</button>
+        <button className="u308-v" aria-label="列表视图" aria-pressed={list} onClick={()=>switchView(true)}><List size={16}/>列表</button>
+      </div>
+    </div>}
+    <div className={'material-grid '+(reading?'reading-mode':list?'collection as-list':'collection')}>
+
       <div className="file-column">
         <section className="card files-panel">
-          <div className="title-row"><h2>我的资料 <span>{filtered.length}</span></h2><button className="text-link" disabled={!files.length||!!packing} onClick={exportAll}><FileArchive size={16}/>{packing||'导出全部'}</button></div>
-          <div className="search"><Search size={17}/><input type="search" aria-label="搜索资料" maxLength={96} placeholder="搜索正文、文件、科目或章节" value={query} onChange={e=>{search(e.target.value);select("");go(1)}}/></div>
+          {reading&&<button className="text-link return-index" onClick={back}><ChevronLeft size={16}/>返回全部资料</button>}
+          <div className="title-row"><h2>我的资料 <span>{filtered.length}</span></h2>
+          {!reading&&<button className="text-link open-drafts" onClick={()=>open('drafts')}><Paperclip size={15}/>试题草稿 {drafts.length}</button>}<button className="text-link" disabled={!files.length||!!packing} onClick={exportAll}><FileArchive size={16}/>{packing||'导出全部'}</button></div>
+          <div className="file-tools"><div className="search"><Search size={17}/><input type="search" aria-label="搜索资料" maxLength={96} placeholder="搜索正文、文件、科目或章节" value={query} onChange={e=>{search(e.target.value);select("");go(1)}}/></div>
           <div className="filter-fields"><select aria-label="按分类筛选" value={kind} onChange={e=>category(e.target.value)}><option value="">全部分类</option>{categories.map(k=><option key={k}>{k}</option>)}</select>
             <select aria-label="按科目筛选" value={subject} onChange={e=>choose(e.target.value)}><option value="">全部科目</option>{subjects.map(s=><option key={s}>{s}</option>)}</select>
-            <select aria-label="按年份筛选" value={year} onChange={e=>chooseYear(e.target.value)}><option value="">全部年份</option>{years.map(y=><option key={y}>{y}</option>)}</select></div>
+            <select aria-label="按年份筛选" value={year} onChange={e=>chooseYear(e.target.value)}><option value="">全部年份</option>{years.map(y=><option key={y}>{y}</option>)}</select>
+            <select aria-label="按文件格式筛选" value={format} onChange={e=>chooseFormat(e.target.value)}><option value="">全部格式</option>{['PDF','Word','图片'].map(t=><option key={t}>{t}</option>)}</select></div>
+          </div>
+          {!reading&&subjects.length>0&&<div className="bank-subjects" role="group" aria-label="按科目浏览资料">
+            <button aria-pressed={!subject} onClick={()=>choose('')}>全部</button>
+            {subjects.map(s=><button key={s} aria-pressed={s===subject} onClick={()=>choose(s)}>{s}</button>)}
+          </div>}
           {pending&&<small role="status">正在搜索正文…</small>}
-          <div className="file-list">{filtered.map(m=><button key={m.id} aria-pressed={current?.id===m.id} className="file-row" onClick={()=>locate(m.id,match(m.id)?.position??(m.id===current?.id?pageNo:1))}>
-            <Icon doc={m}/><span><b>{m.title}</b><small>{[m.subject,m.kind,m.year].filter(Boolean).join(' · ')}</small>{match(m.id)&&<small className="snippet">{pageName(m,match(m.id)!.position)} · {match(m.id)?.match}</small>}</span>
-            <span className="file-ext">{m.format}</span>
+          <div className="file-list" ref={shelf}>{filtered.map(m=><button key={m.id} data-format={m.format} data-kind={m.kind} aria-pressed={reading?current?.id===m.id:selected===m.id} className="file-row" onClick={()=>locate(m.id,match(m.id)?.position??(m.id===current?.id?pageNo:1))}>
+            <span className="u308-ph sample-cover" aria-hidden="true">
+              <Icon doc={m}/>
+              {!reading&&<><span className="format-mark">{m.format}</span><span className="paper-sample"><strong>{m.kind}</strong><span>{m.title}</span><i/></span></>}
+            </span>
+            <span className="u308-tx"><b>{m.title}</b><small>{[m.subject,m.kind,m.year].filter(Boolean).join(' · ')}</small>{match(m.id)&&<small className="snippet">{pageName(m,match(m.id)!.position)} · {match(m.id)?.match}</small>}</span>
+            {reading?<span className="file-ext">{m.format}</span>:<span className="file-foot">
+              <span>{m.chapter||m.kind}</span><span>{m.count} {m.format==='Word'?'段':m.format==='图片'?'张':'页'}</span>
+              <span>预览<ChevronRight size={14}/></span></span>}
           </button>)}</div>
           {!loading&&!failed&&!filtered.length&&<div className="empty"><BookOpenText size={30}/><p>{files.length?'没有找到匹配的资料。':'还没有资料。'}</p>
             <button className="text-link" disabled={!files.length&&!available} onClick={files.length?reset:()=>open('upload')}>{files.length?'清空筛选':'添加第一份资料'}</button></div>}
-          {filtered.length>0&&(query||kind||subject||year)&&<button className="text-link reset-match" onClick={reset}>清空筛选</button>}
+          {filtered.length>0&&(query||kind||subject||year||format)&&<button className="text-link reset-match" onClick={reset}>清空筛选</button>}
         </section>
         <div className="card quota"><Storage files={all}/><small className="index-usage">文字索引 {bytes(all.reduce((n,x)=>n+x.indexBytes,0))} / {bytes(indexQuota)} · 文件 {all.length} / {maxFiles}<br/>以上为资料库设置的使用上限。</small></div>
       </div>
-      <section className="card inspector" ref={detail} aria-label="资料详情">
+      {reading&&<section className="card inspector" ref={detail} tabIndex={-1} aria-label="资料详情">
         {current?<><div className="title-row viewer-title"><div className="file-caption"><Icon doc={current}/><div><h2>{current.title}</h2>
           <small>{[current.subject,current.chapter,current.year,current.kind].filter(Boolean).join(' · ')} · {bytes(current.bytes)}</small></div></div>
           <div className="tools"><button className="icon" aria-label="下载原件" title="下载原件" disabled={working||!available} onClick={()=>fetchFile(current)}><Download size={18}/></button>
@@ -160,7 +206,7 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
           <button className="text-link" onClick={()=>open('drafts')}><Paperclip size={15}/>试题草稿 {drafts.length}<ChevronDown size={14}/></button>
         </div></>:<div className="empty no-selection"><PanelTopOpen size={42}/><p>选择资料后，在这里预览和引用。</p>
           <button className="text-link" onClick={()=>open('drafts')}>查看试题草稿 {drafts.length}</button></div>}
-      </section>
+      </section>}
     </div>
     {(mode==='upload'||mode==='edit')&&<Upload close={close} total={totalBytes(all)} initial={mode==='edit'?current:undefined} add={added}/>}
     {mode==='remove'&&(remove||discard)&&<Dialog title={remove?'删除这份云端资料？':'删除这份草稿？'} close={close}>

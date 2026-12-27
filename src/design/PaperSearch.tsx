@@ -1,7 +1,10 @@
 // <!-- Lucian UX/UI Prompt #092 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#092 -->
 import {useState,useRef,useEffect,useLayoutEffect,useMemo,type ReactNode,type CSSProperties} from 'react'
 import {ChevronDown, FilePlus, FileText} from 'lucide-react'
-import type {Paper,Scope} from '../model'
+import {examTypes,names,latestGrade,type Paper,type Scope} from '../model'
+import {useApp} from '../context'
+import {readPhase,useReadings} from '../studio/Progress'
+import {bindingTone} from '../studio/Volumes'
 import {Empty} from '../ui'
 import {ChapterPath} from './ChapterPath'
 import './lucian-092.css'
@@ -26,13 +29,28 @@ function near(a:string,b:string){
 
 export function PaperSearch({selection,select,catalog,archived,children,create}:Props){
   const [raw,setRaw]=useState(''),[pathOpen,browse]=useState(false)
+  const {state}=useApp()
+  const readings=useReadings(state)
+  const [kind,chooseKind]=useState(''),[status,chooseStatus]=useState(''),[questionType,chooseType]=useState('')
+  const limited=!!(kind||status||questionType)
+  const reset=()=>{chooseKind('');chooseStatus('');chooseType('')}
   const query=norm(raw)
   const input=useRef<HTMLInputElement>(null),count=useRef<HTMLElement>(null)
   const prevCount=useRef(-1),previous=useRef<Set<string>|null>(null)
   const [leaving,animateOut]=useState('')
   const timer=useRef(0)
   useEffect(()=>()=>clearTimeout(timer.current),[])
-  const data=useMemo(()=>catalog.map(p=>({paper:p,keys:[p.title,...new Set(p.questions.flatMap(q=>q.tags))].map(s=>({label:s,n:norm(s)}))})),[catalog])
+  const data=useMemo(()=>{
+    const index=new Map([...state.subjects,...state.chapters,...state.sections].map(s=>[s.id,s.name]))
+    return catalog.map(p=>({paper:p,keys:[p.title,...new Set(p.questions.flatMap(q=>q.tags)),
+      ...[p.subjectId,p.chapterId,p.sectionId].map(id=>index.get(id)??'')].filter(Boolean).map(s=>({label:s,n:norm(s)}))}))
+  },[catalog,state.subjects,state.chapters,state.sections]).filter(({paper:p})=>{
+    const reading=readings.get(p.id),phase=readPhase(reading)
+    if(kind&&p.kind!==kind||questionType&&!p.questions.some(q=>q.type===questionType))return false
+    if(!status||status===phase)return true
+    if(phase!=='已交卷'||!reading?.record)return false
+    return status===(latestGrade(state,reading.record.id)?'已批改':'待批改')
+  })
   const candidates=data.filter(d=>fits(d.paper,selection))
   const matches=({keys}:typeof data[number])=>!query||keys.some(k=>k.n.includes(query))
   const papers=candidates.filter(matches).map(d=>d.paper)
@@ -85,9 +103,15 @@ export function PaperSearch({selection,select,catalog,archived,children,create}:
       <button className="btn" type="button" onClick={create}><FilePlus size={16}/>手动建卷</button>
     </div>
     <div className={'ux u092 paper-search'+(!papers.length?' no-match':'')}>
+      <div className="bank-filter">
+      <select aria-label="试卷类型" value={kind} onChange={e=>chooseKind(e.target.value)}><option value="">全部类型</option>{examTypes.map(k=><option key={k}>{k}</option>)}</select>
+      <select aria-label="包含题型" value={questionType} onChange={e=>chooseType(e.target.value)}><option value="">全部题型</option>{Object.entries(names).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+      <select aria-label="作答状态" value={status} onChange={e=>chooseStatus(e.target.value)}><option value="">全部状态</option>{['未开始','进行中','已交卷','已批改','待批改'].map(k=><option key={k}>{k}</option>)}</select>
+      {limited&&<button type="button" className="text-button" onClick={reset}>重置条件</button>}
+    </div>
       <div className="u092-q">
         <svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M12.2 12.2L16 16"/></svg>
-        <input className="u092-in" ref={input} type="search" value={raw} onChange={e=>setRaw(e.currentTarget.value)} placeholder="搜索试卷或知识点" aria-label="搜索试卷" autoComplete="off"/>
+        <input className="u092-in" ref={input} type="search" value={raw} onChange={e=>setRaw(e.currentTarget.value)} placeholder="搜索试卷、科目、章节或知识点" aria-label="搜索试卷" autoComplete="off"/>
         <button className="u092-x" type="button" aria-label="清空搜索" hidden={!raw} onClick={()=>type('')}>
           <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8"/></svg>
         </button>
@@ -101,6 +125,10 @@ export function PaperSearch({selection,select,catalog,archived,children,create}:
           <svg viewBox="0 0 13 13" aria-hidden="true"><path d="M2.5 6.5a4 4 0 1 0 1.2-2.9M2.5 1.8v2.4h2.4"/></svg>全部科目
         </button>}
       </div>}
+      <div className="bank-subjects" role="group" aria-label="快速选择科目">
+        <button type="button" aria-pressed={!selection.length} onClick={()=>select([])}>全部</button>
+        {state.subjects.map((s,i)=>(archived||!s.archived)&&<button type="button" key={s.id} data-cloth={bindingTone(s,i)} aria-pressed={s.id===selection[0]?.id} onClick={()=>select([s])}>{s.name}</button>)}
+      </div>
       <div className="u092-area">
         {!!papers.length&&<div className="u092-grid paper-list" aria-label="试卷搜索结果">
           {papers.map(p=>{
@@ -109,7 +137,7 @@ export function PaperSearch({selection,select,catalog,archived,children,create}:
               onAnimationEnd={e=>{if(e.target===e.currentTarget)e.currentTarget.classList.remove('new')}}>{children(p)}</div>
           })}
         </div>}
-        {!papers.length&&!query&&<Empty icon={<FileText size={24}/>} title="这里还没有试卷" text="可以导入 AI 生成的试卷，或手动创建。"/>}
+        {!papers.length&&!query&&<Empty icon={<FileText size={24}/>} title={limited?'当前条件下没有试卷':'这里还没有试卷'} text={limited?'调整类型、题型或作答状态，或重置条件。':'可以导入 AI 生成的试卷，或手动创建。'}/>}
         {!papers.length&&query&&<div className="u092-none">
           <div className="u092-art" aria-hidden="true"><svg viewBox="0 0 150 92"><path className="u092-shelf" d="M8 30h134M8 56h134M8 82h134"/><g className="u092-lens"><circle cx="34" cy="38" r="20"/><path className="gl" d="M24 30a12 12 0 0 1 8-5"/><path d="M48 52l14 14"/></g></svg></div>
           <p className="u092-nt">没有找到「{raw.trim()}」</p>

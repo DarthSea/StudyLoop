@@ -1,0 +1,69 @@
+/* Keep the CSS guides and the canvas at exactly the same scale. */
+.room .exam-tools .write-modes button{display:inline-flex;align-items:center;gap:6px}
+.room .ink-layout{padding:3px}
+.room .exam-tools .write-modes button[aria-pressed=true],
+.room .ink-layout button[aria-pressed=true]{
+  color:var(--primary);background:var(--surface);box-shadow:0 1px 3px var(--ux-shadow),0 0 0 1px var(--room-grid)
+}
+.room .ink-bar{gap:12px}
+.room .ink-bar .ink-toolbar{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;min-width:0}
+.room .ink-bar .ink-toolbar button{border-radius:9px;width:32px;height:32px}
+.room .ink-bar .ink-toolbar button:not(.ink-color)[aria-pressed=true]{
+  color:var(--primary-fg);background:var(--primary)
+}
+.room .ink-toolbar .ink-tool-name{display:none}
+.room .ink-bar .ink-toolbar .ink-color{width:27px}
+.room .ink-bar .ink-color[aria-pressed=true] span{outline-color:var(--primary);outline-offset:3px}
+.room .ink-bar .ink-toolbar select{min-height:31px;border-radius:9px;color:var(--text);border:1px solid var(--room-grid)}
+.room .ink-toolbar i{background:var(--room-stroke);height:19px}
+.room .ink-bar .finger-switch{width:auto;height:auto;display:flex;flex:none}
+.room .finger-switch .u433-g{width:auto;gap:0}
+.room .finger-switch .u433-row{position:relative;gap:6px;min-height:34px;font:560 13px/1.4 var(--body-font);color:var(--text);white-space:nowrap}
+.room .finger-switch .u433-in{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:1;pointer-events:auto;cursor:pointer}
+.room .finger-switch .u433-sw{--ux-surface-3:var(--room-stroke);zoom:.75}
+.room .review-spread .review-pen-bar .ink-bar{gap:10px}
+.room .ink-pad .ink-paper{
+  border-radius:10px;background-color:var(--surface);box-shadow:inset 0 0 0 1px var(--room-grid);
+  --guide:color-mix(in srgb,var(--primary) 14%,var(--surface))
+}
+.room .ink-pad .ink-paper:focus-within{box-shadow:inset 0 0 0 1px var(--room-stroke)}
+.room .ink-pad .ink-canvas{border-radius:inherit}
+.room .ink-pad .ink-placeholder{top:6px;left:12px;color:var(--muted);opacity:1}
+.room :is(.ink-extras,.ink-grow,.scratch-clear){border-radius:7px;color:var(--primary);font-weight:520}
+.room .ink-spread .room-answers .u015-opt{padding:10px 13px;gap:12px;border-radius:16px}
+.room .ink-spread .room-answers .u015-frame{border-radius:16px}
+.room .ink-spread .room-answers .u015-ic{width:34px;height:34px;border-radius:10px;font-size:15px}
+@media(min-width:1160px){
+  .room .exam-sheet .ink-toolbar button:has(.ink-tool-name){width:auto;gap:5px;padding:0 9px}
+  .room .exam-sheet .ink-toolbar .ink-tool-name{display:inline}
+}
+@media(max-width:1159px){
+  .room .exam-sheet .ink-bar small{display:none}
+  .room .exam-sheet .finger-switch{margin-left:auto}
+  .room .review-spread .review-pen-bar strong{display:none}
+}
+@media(max-width:900px){
+  .room .ink-bar{gap:7px}
+  .room .ink-bar .ink-toolbar button{width:30px;height:31px}
+  .room .ink-bar .ink-toolbar .ink-color{width:25px}
+  .room .ink-bar .ink-layout button{padding-inline:7px}
+}
+@media(max-width:620px){
+  .room .exam-tools .write-modes svg{display:none}
+  .room .review-spread .review-pen-bar .ink-bar{gap:5px}
+  .room .finger-switch .u433-row{font-size:12px;gap:4px}
+  .room .finger-switch .u433-sw{zoom:.68}
+}
+@media(max-width:530px){
+  .room .exam-sheet .ink-bar{gap:3px}
+  .room .exam-sheet .ink-toolbar{order:3}
+  .room .ink-bar .ink-layout button{font-size:12px;padding-inline:6px}
+  .room .ink-bar .ink-toolbar .ink-color{width:23px}
+}
+@media(max-width:345px){
+  .room .exam-sheet .ink-bar .ink-layout{display:none}
+  .room .exam-sheet .ink-bar .ink-layout-select{display:block}
+}
+@media(prefers-reduced-motion:reduce){
+  .room .finger-switch .u433-sw,.room .finger-switch .u433-sw::after{transition:none}
+}
