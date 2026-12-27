@@ -1,0 +1,94 @@
+/* Match the fixed-material answer sheet. The two columns scroll independently. */
+.reviewing,.reviewing .workspace{height:calc(100dvh - var(--host-inset,0px));min-height:0}
+.reviewing .workspace,.review-desk{display:flex;flex-direction:column}
+.app.reviewing .main-content{flex:1;min-height:0;padding:0 var(--gutter);width:100%;max-width:1680px}
+.review-desk{flex:1;min-height:0;min-width:0;gap:12px;padding:15px 0}
+.review-heading,.review-heading-info,.review-save,.review-save-error{display:flex;align-items:center;gap:12px;min-width:0}
+.review-heading{justify-content:space-between}
+.review-heading-info .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.review-heading-info .back,.review-heading .actions,.review-heading-info h1{flex-shrink:0}
+.review-heading .actions{flex-wrap:nowrap}
+.app .review-heading-info h1{font-size:1.18rem;margin:0;letter-spacing:0}
+.review-desk .review-turns{position:static;padding:7px 12px}
+.review-spread{grid-template-columns:minmax(0,42fr) minmax(0,58fr)}
+.review-spread .exam-pane>header{padding:0 19px;min-height:47px}
+.review-spread .question-pane header>div{overflow:hidden}
+.review-spread .question-pane header>div strong,.review-spread .question-pane header>.badge{flex:none}
+.review-spread .question-pane header>div span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.review-material .review-block{display:flex;flex-direction:column;gap:10px;min-width:0;overflow-wrap:anywhere}
+.review-block+.review-block{margin-top:19px;border-top:1px solid var(--border);padding-top:18px}
+.review-material h2,.review-material h3{margin:0;font-weight:620;line-height:1.5}
+.review-material h2{font-size:1rem}
+.review-material h3{font-size:.875rem;color:var(--muted);margin-bottom:5px}
+.review-material .review-answer{border-left:2px solid var(--line);padding-left:12px}
+.review-material .thumbs,.review-history .thumbs{grid-template-columns:minmax(0,1fr)}
+.review-material .thumb-image,.review-history .thumb-image{height:auto;min-height:44px;grid-template-columns:minmax(0,1fr);background:var(--surface)}
+.review-material .thumb-image img,.review-history .thumb-image img{max-height:none;height:auto;max-width:100%}
+.review-desk :is(.review-material,.review-history) .thumb-image:has(img:is([style*="(90deg)"],[style*="(270deg)"])){aspect-ratio:1;grid-template-rows:minmax(0,1fr)}
+.review-desk :is(.review-material,.review-history) .thumb-image img:is([style*="(90deg)"],[style*="(270deg)"]){max-height:100%}
+.review-material .badges:empty{display:none}
+.review-material .badges .badge{white-space:normal}
+.review-material .graph{margin-block:4px}
+.review-material .graph svg{max-height:210px}
+.review-material .graph text{font-size:16px;stroke:var(--surface);stroke-width:4px;paint-order:stroke fill}
+.review-pen-bar strong{white-space:nowrap}
+.review-spread .review-pen-bar .ink-bar{border:0;background:transparent;padding:0;min-width:0;gap:0;flex-wrap:nowrap}
+.review-pen-bar .ink-toolbar{overflow-x:auto;scrollbar-width:thin;gap:3px;flex-wrap:nowrap}
+.review-pen-bar .ink-toolbar select{min-height:29px}
+.review-spread .pane-scroll{padding:18px clamp(14px,1.7vw,26px) 24px}
+.review-writing{overflow-anchor:none}
+.review-extras{margin-top:14px;scroll-margin-top:10px}
+.review-extras .editor{border-radius:6px}
+.review-extras .editor>.toolbar{padding:4px 10px;background:var(--soft);font-size:.875rem}
+.review-extras .editor .btn.small{border:0;background:none;color:var(--muted);min-height:28px;padding:3px}
+.review-extras .editor textarea{line-height:1.6;min-height:80px;padding:9px 12px}
+.review-extras .dropzone{min-height:30px;background:none;border:0;padding:0}
+.review-extras .dropzone>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.review-extras .dropzone small{color:var(--muted)}
+.review-history{padding-block:8px;border-top:1px solid var(--border);font-size:.9rem}
+.review-history summary{padding-block:6px;cursor:pointer}
+.review-save{min-height:54px;padding:8px 19px;border-top:1px solid var(--border);flex:none}
+.review-save .meta{margin-left:auto;text-align:right}
+.review-save button{white-space:nowrap}
+.review-save-error{padding:5px 14px;justify-content:space-between;font-size:.875rem;max-height:85px;overflow:auto}
+.review-save-error .text-button{flex:none}
+@media(min-width:760px) and (max-width:1050px){
+  .review-spread .review-pen-bar strong{display:none}
+  .review-spread .review-pen-bar{padding-inline:8px;justify-content:center}
+  .review-pen-bar .ink-toolbar{gap:1px}
+  .review-save{padding-inline:10px;gap:8px}
+}
+@media(max-width:759px){
+  .review-desk{gap:7px;padding:8px 0}
+  .review-heading{gap:5px}
+  .review-heading-info .meta,.review-heading-info h1,.review-spread .review-pen-bar strong{display:none}
+  .review-heading .actions{gap:5px}
+  .app .review-heading .btn.small{min-height:29px;font-size:.8rem;padding:4px 6px}
+  .app .review-heading .text-button{font-size:.8rem}
+  .review-desk .review-turns{padding:4px 7px}
+  .review-desk .review-range select,.review-desk .review-steps button{min-height:29px;padding-block:3px}
+  .review-spread{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,41fr) minmax(0,59fr)}
+  .review-spread.folded{grid-template-rows:auto minmax(0,1fr)}
+  .review-spread .exam-pane>header{min-height:36px;padding-inline:11px;gap:6px}
+  .review-spread .pane-scroll{padding:12px 14px 18px}
+  .review-spread .review-pen-bar{padding-inline:5px;justify-content:center}
+  .review-pen-bar .ink-toolbar{gap:1px}
+  .review-save{min-height:42px;padding:5px 10px;gap:8px}
+  .app .review-save .text-button,.app .review-save .meta{font-size:.76rem}
+  .app .review-save .btn{font-size:.8125rem;min-height:30px;padding:4px 9px}
+  .review-extras .fields.two{grid-template-columns:1fr}
+}
+@media(max-width:360px){
+  .review-heading .btn svg,.review-save>.text-button:first-child{display:none}
+  .review-save{gap:5px}
+}
+@media(max-height:555px){
+  .review-desk{gap:5px;padding-block:5px}
+  .review-heading-info h1,.review-heading-info .meta{display:none}
+  .review-spread .exam-pane>header{min-height:34px}
+  .review-save{min-height:36px;padding-block:3px}
+}
+@media(max-width:759px) and (max-height:590px){
+  .reviewing .workspace,.reviewing{height:auto}
+  .review-spread{flex:none;height:410px}
+}

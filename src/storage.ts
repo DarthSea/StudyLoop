@@ -1,6 +1,8 @@
 import { backupSchema, blankState, imageRefs, mergeBackup, now, sameRecord, version, type Backup, type State } from './model'
 import { startPanel } from './bridge'
-import { inPanel } from './reviewProtocol'
+import { choiceDemo, inPanel, inkDemo, reviewDemo } from './reviewProtocol'
+import type { Correction, ImageRef, Ink } from './model'
+import { trialState } from './inkTrial'
 import { seed } from './seed'
 
 type ImageData = Backup['images'][number]
@@ -23,11 +25,16 @@ export async function selectLibrary() {
     if (!/^[a-f0-9]{64}$/.test(profile.account)) throw Error('账号信息不可用。')
     account = profile.account
     const key = 'studyloop-original-account'
-    if (!localStorage.getItem(key)) localStorage.setItem(key,account)
-    if (localStorage.getItem(key) !== account) {
+    if (!inkDemo && !localStorage.getItem(key)) localStorage.setItem(key,account)
+    if (!inkDemo && localStorage.getItem(key) !== account) {
       databaseName += '-' + account
       channel += '-' + account
     }
+  }
+  if (inkDemo) {
+    account = (reviewDemo ? 'ink-trial-review-' : choiceDemo ? 'ink-trial-choices-' : 'ink-trial-') + account
+    databaseName = 'StudyLoop-' + account
+    channel = 'studyloop-' + account
   }
   if (typeof BroadcastChannel !== 'undefined') changeEvent = new BroadcastChannel(channel)
 }
@@ -62,7 +69,7 @@ export async function loadState(includeSeed = true): Promise<State> {
     const request = store.get('workspace')
     let value: State
     request.onsuccess = () => {
-      value = request.result ?? (includeSeed && !inPanel ? seed() : blankState())
+      value = request.result ?? (includeSeed && !inPanel ? inkDemo ? trialState() : seed() : blankState())
       if (!request.result && includeSeed) store.put(value, 'workspace')
     }
     tx.oncomplete = () => resolve(value)
@@ -81,7 +88,16 @@ export async function updateState(transform: (state: State) => State, images: Im
     let value: State
     req.onsuccess = () => {
       try {
-        value = transform(req.result ?? blankState())
+        const before:State=req.result ?? blankState()
+        value = transform(before)
+        // Only a matching, successfully committed correction consumes its local draft.
+        // The version check protects a newer edit in a second tab. An image write
+        // failure rolls back the draft removal with the rest of the transaction.
+        for(const saved of value.corrections.slice(before.corrections.length)){
+          const key=reviewKey(saved.attemptId,saved.questionId)
+          const local=stateStore.get(key)
+          local.onsuccess=()=>{if(local.result?.revision===saved.id)stateStore.delete(key)}
+        }
         for (const image of images) {
           const prior = imageStore.get(image.id)
           prior.onsuccess = () => {
@@ -92,7 +108,10 @@ export async function updateState(transform: (state: State) => State, images: Im
             }
           }
         }
-        for (const id of remove) imageStore.delete(id)
+        if (remove.length) {
+          const inUse = new Set(imageRefs(value).map(image=>image.id))
+          for (const id of remove) if (!inUse.has(id)) imageStore.delete(id)
+        }
         stateStore.put(value, 'workspace')
       } catch (error) {
         failure = error
@@ -104,6 +123,51 @@ export async function updateState(transform: (state: State) => State, images: Im
       resolve(value)
     }
     tx.onabort = () => reject(failure ?? tx.error ?? new Error('保存失败，请检查浏览器存储空间。'))
+  })
+}
+
+export type ReviewDraft = {
+  revision:string; text:string; reflection:string; images:ImageRef[]; draft:Map<string,string>
+  status:Correction['state']; remindAt:string; ink?:Ink
+}
+const reviewKey=(attemptId:string,questionId:string)=>['review-draft',attemptId,questionId]
+export async function readReviewDraft(attemptId:string,questionId:string):Promise<ReviewDraft|undefined>{
+  const connection=await db()
+  return new Promise((resolve,reject)=>{
+    const tx=connection.transaction('state')
+    const request=tx.objectStore('state').get(reviewKey(attemptId,questionId))
+    tx.oncomplete=()=>resolve(request.result)
+    tx.onabort=()=>reject(tx.error)
+  })
+}
+export async function writeReviewDraft(attemptId:string,questionId:string,entry:ReviewDraft):Promise<void>{
+  const connection=await db()
+  return new Promise((resolve,reject)=>{
+    const tx=connection.transaction('state','readwrite',{durability:'strict'})
+    tx.objectStore('state').put(entry,reviewKey(attemptId,questionId))
+    tx.oncomplete=()=>resolve()
+    tx.onabort=()=>reject(tx.error)
+  })
+}
+
+// Local calculations have their own keys, outside both 'workspace' and 'images'.
+// Account and preview databases are already separated by selectLibrary().
+export async function readScratch(attemptId:string, questionId:string):Promise<Ink|undefined> {
+  const connection=await db()
+  return new Promise((resolve,reject)=>{
+    const tx=connection.transaction('state')
+    const request=tx.objectStore('state').get(['scratch',attemptId,questionId])
+    tx.oncomplete=()=>resolve(request.result)
+    tx.onabort=()=>reject(tx.error)
+  })
+}
+export async function writeScratch(attemptId:string, questionId:string, {height,strokes}:Ink):Promise<void> {
+  const connection=await db()
+  return new Promise((resolve,reject)=>{
+    const tx=connection.transaction('state','readwrite')
+    tx.objectStore('state').put({height,strokes},['scratch',attemptId,questionId])
+    tx.oncomplete=()=>resolve()
+    tx.onabort=()=>reject(tx.error)
   })
 }
 
@@ -195,3 +259,4 @@ export async function readPicture(file: File) {
     reader.readAsDataURL(file)
   })
 }
+

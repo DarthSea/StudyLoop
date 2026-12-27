@@ -88,6 +88,7 @@ async function start(page, title, mode) {
   if (mode) await page.getByRole('radio', { name: new RegExp(mode) }).check()
   await click(page, '进入答题')
   await page.getByRole('heading', { name:title, exact:true }).waitFor()
+  if (await page.getByRole('button',{name:'键盘',exact:true}).count()) await click(page,'键盘')
 }
 async function submit(page) {
   await click(page, '交卷')
@@ -328,3 +329,4 @@ test('StudyLoop 浏览器验收：导题、答卷、批改、订正、跨科目�
   assert.deepEqual(events, [])
   t.diagnostic(intercept ? 'Chromium 直接读取已构建静态资源（通过浏览器测试拦截注入）。' : 'Chromium 通过真实本地 HTTP 服务完成验收。')
 })
+

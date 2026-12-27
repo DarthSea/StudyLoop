@@ -170,3 +170,4 @@ test('桌面和 GPT 共用云端目录，拒绝跨账号、跨站和无登录写
   assert.equal((await rpc(db,'tools/call',{name:'list_studyloop_catalog'})).result.structuredContent.recent[0].examId,set.exam.id)
   assert.deepEqual((await rpc(db,'tools/call',{name:'list_studyloop_catalog'},other)).result.structuredContent.recent,[])
 })
+

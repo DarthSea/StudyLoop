@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Activity, ArrowDownToLine, BookOpen, CalendarDays, ChartNoAxesCombined, Coffee, ChevronRight, CircleHelp, ClipboardList, Clock3, FileText, Filter, Layers3, Play, NotebookPen, Target, Upload } from 'lucide-react'
+import { Activity, ArrowDownToLine, ChartNoAxesCombined, ChevronRight, CircleHelp, ClipboardList, FileText, Filter, Layers3, NotebookPen, Target } from 'lucide-react'
 import { learningRows, summarize } from './analytics'
 import { useApp } from './context'
-import { allFilters, archivedPaper, correctionsFor, difficulties, formatDate, formatError, isAnswered, names, reviewStates, type Attempt, type StatsFilter } from './model'
+import { allFilters, difficulties, formatDate, formatError, names, reviewStates, type StatsFilter } from './model'
 import { Badge, Empty, Notice } from './ui'
 import { analysisText, batchPayload, copy, download, downloadJSON, type BatchMode } from './export'
 
@@ -53,7 +53,7 @@ function Metrics({ data }: { data: Data }) {
   </article>)}</div>
 }
 
-function Trend({ data, examOnly = false }: { data: Data; examOnly?: boolean }) {
+export function ScoreTrend({ data, examOnly = false }: { data: Data; examOnly?: boolean }) {
   const values = data.trend.filter(t => !examOnly || t.mode === 'exam').slice(-12)
   return <section className="card trend-card">
     <div className="section-head"><div><h2>{examOnly ? '考试成绩趋势' : '成绩趋势'}</h2><p className="meta">最近 12 次已批改答卷</p></div><Activity size={19} className="muted" /></div>
@@ -68,111 +68,6 @@ function Trend({ data, examOnly = false }: { data: Data; examOnly?: boolean }) {
   </section>
 }
 
-function localDay(date: Date) {
-  const local = new Date(date)
-  local.setMinutes(local.getMinutes() - local.getTimezoneOffset())
-  return local.toISOString().slice(0, 10)
-}
-
-function WeekStrip({ date, attempts }: { date: Date; attempts: Attempt[] }) {
-  const monday = date.getDate() - (date.getDay() + 6) % 7
-  const submitted = new Set(attempts.flatMap(a => a.submittedAt ? [localDay(new Date(a.submittedAt))] : []))
-  return <div className="week-strip" aria-label="本周交卷记录">
-    {Array.from('一二三四五六日', (label, index) => {
-      const day = new Date(date)
-      day.setDate(monday + index)
-      const key = localDay(day)
-      const done = submitted.has(key)
-      return <time key={key} dateTime={key} aria-current={key === localDay(date) ? 'date' : undefined}
-        className={done ? 'has-submission' : ''} title={key + (done ? ' 已交卷' : ' 无交卷记录')}>
-        <small>{label}</small><span>{day.getDate()}</span>
-      </time>
-    })}
-  </div>
-}
-
-function ReviewQueue({ filter, date, drafts }: { filter: StatsFilter; date: Date; drafts: Attempt[] }) {
-  const { state, go } = useApp()
-  const today = localDay(date)
-  const reminders = state.corrections.filter(c => c.remindAt && c.remindAt <= today && c.state !== '已掌握' &&
-    correctionsFor(state, c.attemptId, c.questionId).at(-1)?.id === c.id).flatMap(c => {
-      const attempt = state.attempts.find(a => a.id === c.attemptId)
-      if (!attempt || filter.subjectId && attempt.snapshot.subject.id !== filter.subjectId) return []
-      return [{ ...c, name: attempt.snapshot.exam.title, q: attempt.snapshot.exam.questions.find(q => q.id === c.questionId)?.tags.join('、') }]
-    })
-  return <section className="card review-queue">
-    <div className="section-head"><h2>待办与复习</h2><CalendarDays size={19} className="muted" /></div>
-    <WeekStrip date={date} attempts={state.attempts.filter(a => !filter.subjectId || a.snapshot.subject.id === filter.subjectId)} />
-    {!reminders.length && !drafts.length && <Empty icon={<Coffee size={26} strokeWidth={1.6} />} title="今天没有待办" />}
-    {drafts.slice(0, 4).map(d => <button className="queue-item" key={d.id} onClick={() => go('attempt/' + d.id)}><FileText size={17} /><span><strong>{d.snapshot.exam.title}</strong><small>继续作答</small></span></button>)}
-    {reminders.slice(0, 4).map(c => <button className="queue-item" key={c.id} onClick={() => go(`review/${c.attemptId}/${c.questionId}`)}><Clock3 size={17} /><span><strong>{c.q || c.name}</strong><small>复习日期 {c.remindAt}</small></span></button>)}
-    <button className="text-button" onClick={() => go(drafts.length ? 'results' : 'wrongs')}>{drafts.length ? '查看答卷记录' : '打开错题本'}</button>
-  </section>
-}
-
-function greeting(hour: number) {
-  if (hour < 5) return '夜深了，早点休息'
-  if (hour < 11) return '早上好，欢迎回来'
-  if (hour < 14) return '中午好，欢迎回来'
-  if (hour < 18) return '下午好，欢迎回来'
-  return '晚上好，欢迎回来'
-}
-
-export function Dashboard({ today }: { today: Date }) {
-  const { state, go } = useApp()
-  const [filter, setFilter] = useState(allFilters)
-  const rows = learningRows(state, filter)
-  const data = summarize(rows, state)
-  const activePapers = state.papers.filter(p => !archivedPaper(state, p) && (!filter.subjectId || p.subjectId === filter.subjectId))
-    .sort((a, b) => Number(a.demo) - Number(b.demo) || b.updatedAt.localeCompare(a.updatedAt))
-  const drafts = state.attempts.filter(a => !a.submittedAt && (!filter.subjectId || a.snapshot.subject.id === filter.subjectId))
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  const latest = drafts[0]
-  const library = filter.subjectId ? 'library/' + filter.subjectId : 'library'
-  const answered = latest?.snapshot.exam.questions.filter(q => isAnswered(latest.answers[q.id])).length
-  const realRecords = [...new Map(rows.map(row => [row.attempt.id, row.attempt])).values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  return <>
-    <section className="welcome">
-      <div className="welcome-copy">
-        <h2>{greeting(today.getHours())}</h2>
-        {latest ? <p title={latest.snapshot.exam.title}>已答 {answered}/{latest.snapshot.exam.questions.length} 题 · {latest.snapshot.exam.title}</p>
-          : <p>{activePapers.length ? '选一份试卷，开始今天的练习。' : '导入一份试卷，开始今天的练习吧。'}</p>}
-        <div className="actions">
-          {latest ? <button className="btn hero-primary" onClick={() => go('attempt/' + latest.id)}><Play size={17} />继续作答</button>
-            : <button className="btn hero-primary" onClick={() => go(library)}><BookOpen size={18} />打开题库</button>}
-          <button className="btn hero-secondary" onClick={() => go('import')}><Upload size={17} />导入试卷</button>
-        </div>
-      </div>
-    </section>
-    <section className="overview">
-      <div className="section-head wrap"><h2>学习概览</h2><FilterBar value={filter} change={setFilter} /></div>
-      <Metrics data={data} />
-    </section>
-    <div className="split dashboard-layout">
-      <section className="card paper-shelf">
-        <div className="section-head"><h2>最近试卷</h2><button className="text-button" onClick={() => go(library)}>全部试卷</button></div>
-        {!activePapers.length && <Empty icon={<BookOpen size={20} />} title="当前科目没有试卷" />}
-        {activePapers.slice(0, 4).map(p => {
-          const draft = drafts.find(a => a.examId === p.id && !a.retryOf)
-          return <button className="queue-item" key={p.id} onClick={() => go(draft ? 'attempt/' + draft.id : 'library/' + p.subjectId + '?paper=' + p.id)}>
-            <span className="paper-icon"><FileText size={20} /></span>
-            <span><strong>{p.title}</strong><small>{state.sections.find(s => s.id === p.sectionId)?.name} · {p.questions.length} 题{p.demo && ' · 示例题'}</small></span>
-            <span className="paper-action">{draft ? '继续作答' : '开始练习'}</span>
-          </button>
-        })}
-      </section>
-      <ReviewQueue filter={filter} date={today} drafts={drafts} />
-    </div>
-    <div className="split dashboard-layout">
-      <Trend data={data} />
-      <section className="card"><div className="section-head"><h2>最近学习记录</h2><button className="text-button" onClick={() => go('results')}>全部</button></div>
-        {!realRecords.length && <Empty icon={<Activity size={20} />} title="暂无学习记录" text="开始练习后，可在这里查看进度。" />}
-        {realRecords.slice(0, 5).map(a => <button className="queue-item" key={a.id} onClick={() => go((a.submittedAt ? 'results/' : 'attempt/') + a.id)}><FileText size={17} /><span><strong>{a.snapshot.exam.title}</strong><small>{formatDate(a.updatedAt)} · {a.submittedAt ? '已交卷' : '作答中'}</small></span></button>)}
-      </section>
-    </div>
-  </>
-}
-
 export function AnalysisPage() {
   const { state, go } = useApp()
   const [filter, setFilter] = useState(allFilters)
@@ -184,7 +79,7 @@ export function AnalysisPage() {
     <section className="card slim"><FilterBar value={filter} change={setFilter} detail /></section>
     <Metrics data={data} />
     <div className="split dashboard-layout">
-      <div className="flow"><label className="check-line"><input type="checkbox" checked={examOnly} onChange={e => setExamOnly(e.target.checked)} />只对比考试模式</label><Trend data={data} examOnly={examOnly} /></div>
+      <div className="flow"><label className="check-line"><input type="checkbox" checked={examOnly} onChange={e => setExamOnly(e.target.checked)} />只对比考试模式</label><ScoreTrend data={data} examOnly={examOnly} /></div>
       <section className="card flow"><div className="section-head"><h2>错误分布</h2><Filter size={17} className="muted" /></div>
         <div className="badges"><Badge>答题用时 {minutes} 分钟</Badge><Badge>订正率 {data.wrong ? Math.round(data.repaired / data.wrong * 100) + '%' : '—'}</Badge></div>
         {!data.errorTypes.length ? <Empty icon={<CircleHelp size={20} />} title="暂无错误类型记录" /> : data.errorTypes.map(e => <div className="flow tight" key={e.name}><div className="toolbar"><span>{e.name}</span><strong>{e.count}</strong></div><progress aria-label={e.name} value={e.count} max={data.errorTypes[0].count} /></div>)}
@@ -199,24 +94,6 @@ export function AnalysisPage() {
   </>
 }
 
-export function WrongsPage() {
-  const { state, go } = useApp()
-  const [filter, setFilter] = useState(allFilters)
-  const rows = learningRows(state, filter).filter(row => row.wrong).reverse()
-  return <>
-    <div className="page-title"><div><h1>错题本</h1><p>订正错题，安排复习。</p></div><button className="btn" onClick={() => go('batch?mode=wrong')}><ArrowDownToLine size={16} />导出错题</button></div>
-    <section className="card flow"><div className="section-head"><h2>错题筛选</h2><Badge>{rows.length} 道符合条件</Badge></div><FilterBar value={filter} change={setFilter} detail />
-      {!rows.length ? <Empty icon={<NotebookPen size={22} />} title="暂无符合条件的错题" text="批改后未得满分的题目会自动收录到这里。" /> :
-        <div className="paper-list">{rows.map(({ attempt, q, result, status, times }) => <div className="paper-row" key={attempt.id + '/' + q.id}>
-          <span className="paper-icon amber"><NotebookPen size={18} /></span><div className="paper-description"><strong>{attempt.snapshot.exam.title} · 第 {attempt.snapshot.exam.questions.indexOf(q) + 1} 题</strong>
-            <div className="meta">{attempt.snapshot.subject.name} · {names[q.type]} · {q.difficulty} · {formatDate(attempt.submittedAt!)}</div>
-            <div className="badges">{[...new Set([...q.tags, ...(result?.errorTypes ?? [])])].map(t => <Badge key={t}>{t}</Badge>)}{times > 1 && <Badge tone="rose">失分 {times} 次</Badge>}</div>
-          </div><Badge tone={status === '已掌握' || status === '已订正' ? 'teal' : 'amber'}>{status}</Badge><strong>{result?.score}/{q.points}</strong>
-          <button className="btn small" onClick={() => go(`review/${attempt.id}/${q.id}`)}>查看订正</button>
-        </div>)}</div>}
-    </section>
-  </>
-}
 
 export function BatchPage({ initialMode }: { initialMode: string | null }) {
   const { state, toast } = useApp()
@@ -277,3 +154,4 @@ export function BatchPage({ initialMode }: { initialMode: string | null }) {
     </section>
   </>
 }
+

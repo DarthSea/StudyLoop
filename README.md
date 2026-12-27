@@ -1,10 +1,20 @@
-# StudyLoop
+# StudyLoop · 让 AI 学习形成闭环的学习工作台
 
-一套本地优先的学习工作台。把试卷导入浏览器，逐题作答，交卷后手动评分或请 AI 批改，再按失分知识点复习。
+连接 AI 教学、出题、答题、批改与复习，让每一次练习都有反馈、每一次学习都有延续。
 
 **[快速开始](#快速开始) · [示例试卷](examples/route-map.json) · [数据协议](docs/AI_PROTOCOL.md) · [部署与聊天接入](docs/CHAT_PLUGIN.md) · [MIT](LICENSE)**
 
-StudyLoop is a local-first practice workspace for structured exams, handwritten answers, grading and mistake review. The standalone app runs without an AI API key. An optional Worker adds per-user imports and MCP tools.
+**StudyLoop — An AI-powered learning workspace.** The standalone app runs without an AI API key; an optional authenticated Worker enables per-user MCP tools, tasks and cloud materials.
+
+## 当前正式版功能
+
+- 科目书架、紫藤/青岚配色、日间/夜间主题、分栏答题与手写图片。
+- 今日学习任务（托管版）：科目、章节、优先级、用时、试卷关联与完成状态；MCP 先预览再确认。
+- 云端资料库（托管版）：PDF、DOCX、图片分类、预览、检索、引用和导出；需部署者自备私有对象存储及数据库。扫描件尚无 OCR。
+- AI 批改可通过已授权的 MCP 客户端或复制请求、导入评分 JSON 完成；自动回传取决于客户端能力。
+- 分级答题提示、增强学习记录接力及其他 Agent 兼容尚未发布，不包含在本次源码版本。
+
+详见 [学习功能说明](docs/LEARNING.md) 与 [自托管和插件配置](docs/CHAT_PLUGIN.md)。
 
 ## 快速开始
 
@@ -32,7 +42,7 @@ npm run dev
 | --- | --- | --- |
 | 本地开发 | `npm run dev` | 浏览器本地题库、自动保存、计时、批改与复习 |
 | 离线使用或静态部署 | `npm run build`，然后 `npm start` | 生成 `dist/`。可复制到静态服务器，Windows 也可在构建后双击 `Start-StudyLoop.cmd` |
-| 个人托管和 MCP 面板 | `npm run build:hosted` | 生成 `hosted-dist/server/index.js`，需要独立的数据库和可信的登录服务，见[托管说明](docs/CHAT_PLUGIN.md) |
+| 个人托管和 MCP 面板 | `npm run build:hosted` | 生成 `hosted-dist/server/index.js`，需要独立的数据库、私有对象存储和可信的登录服务，见[托管说明](docs/CHAT_PLUGIN.md) |
 
 静态版不绑定任何在线账号。数据保存在当前浏览器的 IndexedDB 中，换浏览器、域名或端口时可能看不到原来的记录。迁移前请在「设置与备份」导出完整备份。备份可能含答题原文和手写图片，请单独保管。
 
@@ -55,7 +65,7 @@ npm run build
 npm test
 ```
 
-`npm test` 构建托管版，在临时数据库和隔离浏览器中检查导入、权限、评分校验、公式显示与草稿恢复。需要 Chrome、Edge 或 Chromium。可通过环境变量 `STUDYLOOP_CHROME` 指定浏览器可执行文件。只跑协议测试时，先执行 `npm run build:hosted`，再执行 `npm run test:protocol`。
+`npm test` 构建托管版，运行协议、资料 API 和学习任务测试；浏览器测试使用隔离浏览器和测试数据库。需要 Chrome、Edge 或 Chromium。可通过环境变量 `STUDYLOOP_CHROME` 指定浏览器可执行文件。只跑协议测试时，先执行 `npm run build:hosted`，再执行 `npm run test:protocol`。
 
 | 目录 | 内容 |
 | --- | --- |

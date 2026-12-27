@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Laptop } from 'lucide-react'
+import { inkDemo } from './reviewProtocol'
 import { Notice } from './ui'
 import { account } from './storage'
 
@@ -75,6 +76,7 @@ export function useDesktop(sync: () => Promise<void>) {
     }
   }
   useEffect(() => {
+    if (inkDemo) return
     const code = previous()
     if (code && import.meta.env.MODE === 'hosted') void connect(code)
     const pause = () => session.current?.abort()

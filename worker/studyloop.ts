@@ -3,13 +3,15 @@ import { chatUrl } from '../src/model'
 import { openPanel, originInfo, panelMeta, panelUri, panelVersion, readSubmission, RequestError, reviewTools, saveReview, sessionRef, workspace } from './review'
 import { formatError, installQuestionSets, maxScore, questionSetSchema, sameRecord, type QuestionSet } from '../src/model'
 import { seed } from '../src/seed'
+import {taskTools,taskTool,tasksApi,progress} from './tasks'
+import {materialTools,materialTool,materialsApi,upload,verifyCitations,type PrivateFiles} from './materials'
 
 interface Statement {
   bind(...parameters: (string | number | null)[]): Statement
   first<T>(): Promise<T | null>
   all<T>(): Promise<{ results: T[] }>
 }
-export interface Environment { DB: { prepare(query: string): Statement }; STUDYLOOP_SITE_URL?: string }
+export interface Environment { DB: { prepare(query: string): Statement }; BUCKET?:PrivateFiles; STUDYLOOP_SITE_URL?: string }
 type StoredImport = {
   sequence: number; exam_id: string; title: string; subject_id: string; subject_name: string
   chapter_id: string; chapter_name: string; section_id: string; section_name: string
@@ -38,7 +40,7 @@ const importTool = {
   name: 'import_question_set',
   title: '将试卷导入 StudyLoop',
   _meta: panelMeta,
-  description: '当用户明确要求保存试卷时，写入一份完整 QuestionSet v1。先查目录并复用已有名称和 ID；每题须自包含。不同试卷使用不同 ID，重复发送相同试卷只返回已有记录。自动记录宿主提供的来源会话。只有用户明确提供原聊天 URL 时才传 sourceChatUrl，禁止猜测。返回答题面板和原站链接。',
+  description: '当用户明确要求保存试卷时，写入一份完整 QuestionSet v1。先查目录并复用已有名称和 ID；每题须自包含。使用资料库时，每题 citations 填入 read_studyloop_material 返回的对应 citationOptions 对象数组，标清原题或 AI 改编。不同试卷使用不同 ID，重复发送相同试卷只返回已有记录。自动记录宿主提供的来源会话。只有用户明确提供原聊天 URL 时才传 sourceChatUrl，禁止猜测。返回答题面板和原站链接。',
   inputSchema: {
     type: 'object',
     properties: { sourceChatUrl: z.toJSONSchema(chatUrl), questionSet: z.toJSONSchema(questionSetSchema, { io: 'input', unrepresentable: 'any' }) },
@@ -104,6 +106,13 @@ async function importQuestionSet(db: Environment['DB'], user: string, input: unk
   const { subject, chapter, section, exam } = set
   installQuestionSets(seedState, [set])
   const payload = JSON.stringify(set)
+  const references=exam.questions.flatMap(q=>q.citations??[])
+  if(references.length){
+    // Existing snapshots remain usable, including retries after a source file has been removed.
+    const old=await db.prepare(`SELECT ${columns},payload FROM studyloop_imports WHERE owner_id=? AND exam_id=?`).bind(user,exam.id).first<StoredImport>()
+    if(old&&sameRecord(JSON.parse(old.payload),set))return examResult(old,set,true)
+    await verifyCitations(db,user,references)
+  }
   if (new TextEncoder().encode(payload).byteLength > maxBytes) throw new RequestError('试卷超过 900 KB。请缩小题图或分卷。', 413)
   let row
   try {
@@ -188,12 +197,12 @@ async function mcp(request: Request, env: Environment, panel?: () => string) {
     _meta: { 'io.modelcontextprotocol/serverInfo': serverInfo } })
   if (method === 'initialize') return result({ protocolVersion: legacyProtocol, capabilities, serverInfo })
   if (method === 'ping') return result({})
-  if (method === 'tools/list') return result({ tools: [listTool, importTool, ...reviewTools] })
+  if (method === 'tools/list') return result({ tools: [listTool, importTool, ...reviewTools, ...taskTools,...materialTools] })
   if (method === 'resources/list') return result({ resources: [resource] })
   if (method === 'resources/templates/list') return result({ resourceTemplates: [] })
   if (method === 'resources/read') {
     const uri = (params as { uri?: string })?.uri
-    if (!panel || !uri || ![panelUri,'ui://studyloop/practice-v3.html','ui://studyloop/practice-v3-1.html','ui://studyloop/practice-v3-0-2.html'].includes(uri)) return rpcError(id, -32002, '找不到答题资源。')
+    if (!panel || !uri || ![panelUri,'ui://studyloop/practice-v3.html','ui://studyloop/practice-v3-1.html','ui://studyloop/practice-v3-0-2.html','ui://studyloop/practice-v3-0-3.html','ui://studyloop/practice-v3-1-0.html','ui://studyloop/practice-v3-1-1.html','ui://studyloop/practice-v3-2-0.html'].includes(uri)) return rpcError(id, -32002, '找不到答题资源。')
     return result({ contents: [{ ...resource, uri, text: panel(), _meta: {
       ui: { prefersBorder: false, csp: { connectDomains: [], resourceDomains: [] } },
       'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'fullscreen' },
@@ -207,6 +216,11 @@ async function mcp(request: Request, env: Environment, panel?: () => string) {
     const session = await sessionRef(user, meta)
     const site = env.STUDYLOOP_SITE_URL || request.url
     const args = call.data.arguments
+    if(materialTools.some(t=>t.name===call.data.name))return result(await materialTool(env,user,call.data.name,args??{},new URL(site).origin))
+    if(taskTools.some(t=>t.name===call.data.name)){
+      const data=await taskTool(env.DB,user,seedState,call.data.name,args,session,site)
+      return result(toolResult(JSON.stringify(data),data))
+    }
     if (call.data.name === 'open_studyloop') {
       const data = await openPanel(env.DB, user, args, session, site, await accountKey(request))
       return result({ ...toolResult(`[在原站打开 StudyLoop](${data.url})`, { url: data.url, examId: data.set?.exam.id, attemptId: data.attemptId, panelVersion, sourceMatch:data.sourceMatch }),
@@ -221,11 +235,14 @@ async function mcp(request: Request, env: Environment, panel?: () => string) {
     if (call.data.name === 'studyloop_workspace') {
       const { account, request: action } = z.object({ account: z.string(), request: z.unknown() }).strict().parse(args)
       if (account !== await accountKey(request)) throw new RequestError('登录账号发生变化，请重新打开面板。',403)
-      const data = await workspace(env.DB, user, action, session)
+      const data = await reviewWorkspace(env.DB, user, action, session)
       return result({ ...toolResult('StudyLoop 同步完成。'), _meta: { studyloop: data, account, panelVersion } })
     }
     if (call.data.name === listTool.name) {
-      const data = await catalog(env.DB, user)
+      const data = {...await catalog(env.DB, user),learning:{
+        taskTools:taskTools.map(t=>t.name),materialTools:materialTools.map(t=>t.name),
+        privateFiles:!!env.BUCKET&&typeof env.BUCKET.get==='function'&&typeof env.BUCKET.put==='function',
+      }}
       return result(toolResult(JSON.stringify(data), data))
     }
     if (call.data.name === importTool.name) {
@@ -245,14 +262,31 @@ async function accountKey(request: Request) {
   return Array.from(new Uint8Array(key), n => n.toString(16).padStart(2, '0')).join('')
 }
 
+async function reviewWorkspace(db:Environment['DB'],user:string,raw:unknown,session:string|null){
+  const result=await workspace(db,user,raw,session)
+  const action=raw as {action:string;attempt?:{taskLink?:string;id:string;examId:string;submittedAt:string}}
+  const a=action.attempt
+  // A task update cannot turn a successfully saved answer into a failed submission.
+  if(action.action==='submit'&&a?.taskLink){
+    await progress(db,user,{link:a.taskLink,attemptId:a.id,examId:a.examId,submittedAt:a.submittedAt})
+      .catch(()=>console.warn('Task update deferred to the client'))
+  }
+  return result
+}
 async function webApi(request: Request, env: Environment, url: URL) {
-  if (url.pathname === '/api/studyloop/review') {
+  if (url.pathname === '/api/studyloop/review'||url.pathname==='/api/studyloop/tasks'||url.pathname==='/api/studyloop/materials') {
     if (request.method !== 'POST') return json({ error: '仅接受 POST。' }, 405)
     try {
       const user = owner(request)
       if (request.headers.get('origin') !== url.origin || request.headers.get('x-studyloop-account') !== await accountKey(request))
         return json({ error: '来源或登录账号发生变化，请刷新。' }, 403)
-      return json(await workspace(env.DB, user, await readJson(request), null))
+      if(url.pathname.endsWith('/tasks'))return json(await tasksApi(env.DB,user,await readJson(request)))
+      if(url.pathname.endsWith('/materials')){
+        if(request.headers.get('content-type')==='application/octet-stream')return json(await upload(request,env,user),201)
+        const reply=await materialsApi(env,user,await readJson(request))
+        return reply instanceof Response?reply:json(reply)
+      }
+      return json(await reviewWorkspace(env.DB, user, await readJson(request), null))
     } catch (error) { return json({ error: safeFailure(error) }, error instanceof RequestError ? error.status : error instanceof z.ZodError ? 400 : 503) }
   }
   if (url.pathname === '/api/studyloop/desktop') {
@@ -309,3 +343,4 @@ export function makeWorker(assets: (request: Request) => Response, panel?: () =>
     },
   }
 }
+

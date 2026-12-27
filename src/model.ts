@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import {citation} from './learning/material'
 import { parseMarkdownSet } from './protocol'
 
 export const version = 1
@@ -52,6 +53,7 @@ const questionBase = z.object({
   difficulty: z.enum(difficulties).default('中等'),
   tags: z.array(label).max(30).default([]),
   source: z.string().max(300).default(''),
+  citations:z.array(citation).min(1).max(6).optional(),
   parts: z.array(subpartSchema).max(40).default([]),
   answer: optionalText, rubric: optionalText,
   media: z.array(z.object({ alt: label, dataUrl: imageUrl })).max(10).default([]),
@@ -84,12 +86,27 @@ export const paperSchema = z.object({
   createdAt: datetime, updatedAt: datetime,
 })
 export const imageRefSchema = z.object({ id: key, name: label, rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]) })
-const answerSchema = z.object({
-  text: detail, selected: z.array(z.string().regex(/^[A-Z]$/)).max(26),
-  images: z.array(imageRefSchema).max(30), marked: z.boolean(),
-  parts: z.record(key, z.object({ text: detail, images: z.array(imageRefSchema).max(30) })),
+// The flat triples are x, y and pen pressure in paper coordinates, independent of screen DPI.
+export const inkSchema = z.object({
+  height: z.number().int().min(1).max(3600),
+  strokes: z.array(z.object({
+    color: z.enum(['black','blue','red']), size: z.number().min(0.5).max(12),
+    points: z.array(z.number().finite()).min(3).refine(points => points.length % 3 === 0),
+  })),
+  imageId: key.optional(),
+})
+export type Ink = z.output<typeof inkSchema>
+const writtenSchema = z.object({ text: detail, images: z.array(imageRefSchema).max(30) })
+const localWrittenSchema = writtenSchema.extend({ ink: inkSchema.optional() })
+export const submittedAnswerSchema = writtenSchema.extend({
+  selected: z.array(z.string().regex(/^[A-Z]$/)).max(26), marked: z.boolean(),
+  parts: z.record(key, writtenSchema),
+})
+const answerSchema = submittedAnswerSchema.extend({
+  ink: inkSchema.optional(), parts: z.record(key, localWrittenSchema),
 })
 export const attemptSchema = z.object({
+  taskLink: key.optional(),
   chatSource: sourceSchema.optional(), delivery: deliverySchema.optional(), reviewOnExpiry: z.boolean().optional(),
   id: key, examId: key, snapshot: questionSetSchema, mode: z.enum(['practice', 'exam']), answers: z.record(key, answerSchema),
   startedAt: datetime, updatedAt: datetime, submittedAt: datetime.optional(), deadline: datetime.optional(),
@@ -138,6 +155,7 @@ export const submissionSchema = z.object({
 export const storedGradeSchema = gradeSchema.extend({ importedAt: datetime })
 export const correctionSchema = z.object({
   id: key, attemptId: key, questionId: key, text: detail, reflection: detail,
+  ink: inkSchema.optional(),
   images: z.array(imageRefSchema).max(30), state: z.enum(reviewStates),
   createdAt: datetime, remindAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 })
@@ -330,3 +348,4 @@ export function mergeBackup(current: State, backup: Backup) {
   validateState(state)
   return state
 }
+

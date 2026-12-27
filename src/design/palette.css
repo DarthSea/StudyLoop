@@ -1,0 +1,130 @@
+/* Hue and light level are independent. Status colors retain their meanings. */
+:root[data-look=mist]{
+  --subject-one:#217865;
+  --subject-four:#716491
+}
+:root[data-look=mist][data-palette=violet]{
+  --bg:light-dark(#f8f7fc,#15131f);
+  --surface:light-dark(#fff,#211e2e);
+  --soft:light-dark(#f5f3fb,#2a263b);
+  --hover:light-dark(#efeaf9,#363047);
+  --text:light-dark(#2c283d,#ebe7f7);
+  --heading:light-dark(#241e37,#f5f2fd);
+  --muted:light-dark(#605c74,#c3bdd5);
+  --dim:light-dark(#6c667f,#aba4bf);
+  --border:light-dark(#e6e3ee,#3a344b);
+  --faint:light-dark(#efedf5,#302b40);
+  --line:light-dark(#d7d1e6,#514968);
+  --primary:light-dark(#694bb0,#c5aeff);
+  --primary-fg:light-dark(#fff,#24183c);
+  --primary-hover:light-dark(#563b9a,#d5c3ff);
+  --loop-tip:light-dark(#a381de,#9674d1);
+  --select:light-dark(#eee9fa,#41335f);
+  --teal-bg:light-dark(#e6f5ef,#223e3b);
+  --teal-text:light-dark(#176d58,#89dbc2);
+  --blue-bg:light-dark(#ebf2fc,#283850);
+  --blue-text:light-dark(#37669b,#abccf7);
+  --amber-bg:light-dark(#fcf1e3,#453427);
+  --amber-text:light-dark(#905618,#f3c48e);
+  --violet-bg:light-dark(#f0ecfb,#3c3159);
+  --violet-text:light-dark(#6a4cab,#ccb5fc);
+  --rose-bg:light-dark(#fcf0f0,#482c3b);
+  --rose-text:light-dark(#a23e4d,#ffb0b8);
+  --ux-shadow:light-dark(#34204c1c,#0006);
+  --ux-shadow-strong:light-dark(#28164138,#0009);
+  --paper-shadow:0 3px 10px -6px light-dark(#38255b15,#0003);
+  --subject-one:#7458ad;
+  --subject-four:#217865
+}
+[data-palette=violet] .morning{
+  --sky:light-dark(#f6f3fc,#211d37);
+  --haze:light-dark(#faf6fc,#736b9e);
+  --sun:light-dark(#f6b48d,#fff6dc);
+  --sun2:light-dark(#ffe4c1,#d6ccf4);
+  --water:light-dark(#ded7f2,#443962);
+  --m1:light-dark(#dfd8f3,#514779);
+  --m2:light-dark(#c2b6e1,#443969);
+  --m3:light-dark(#a79bcd,#372e59);
+  --m4:light-dark(#8977b4,#2f2851);
+  --m5:light-dark(#69569a,#231e3f);
+  --m6:light-dark(#493a74,#16132d);
+  --bird:light-dark(#73668e,#d2c8e5);
+  --boat:light-dark(#514469,#110f23);
+  --sail:light-dark(#fffef8,#eee7fb);
+  --paper-sun:light-dark(#ffe3c3,#b4a4d8)
+}
+[data-palette=violet] .mist .fern{--pale:var(--violet-bg)}
+[data-palette=violet] .mist .iris{--pale:var(--teal-bg);--tone:var(--teal-text)}
+[data-palette=violet] .mist .cover-0{--cover:#a995d5;--cover-dark:#694da6}
+[data-palette=violet] .mist .cover-3{--cover:#6fb4a1;--cover-dark:#237a63}
+[data-palette=violet] .mist .nav-overlay{background:#24162e0c}
+[data-palette=violet] .mist .mist-modal::backdrop{background:light-dark(#251b3852,#060411a3)}
+[data-palette=violet] .mist .mist-modal .pop-head{color:var(--heading)}
+[data-palette=violet] .mist :is(.nav-group a[aria-current=page],.tree-label:hover,.tree-label.selected,
+  .mode-options label.on,.choice.chosen,.choice.chosen:hover:not(:disabled),
+  .paper-row .paper-icon,.book-sitting:has(.pending) .book-summary>.btn,
+  .library-layout .paper-row .btn.small){
+  color:var(--primary);background:var(--select)
+}
+[data-palette=violet] .mist :is(.library-layout .paper-row .btn.small,.book-sitting:has(.pending) .book-summary>.btn):hover:not(:disabled){
+  color:var(--primary-fg);background:var(--primary)
+}
+[data-palette=violet] .mist .question-pane .graph{color:var(--primary)}
+[data-palette=violet] .mist .question-pane .graph circle{fill:var(--select)}
+
+/* The native radios can be reached by keyboard and expose their state without relying on hue. */
+.mist .swatches{
+  display:flex;align-items:center;flex-shrink:0;
+  border-inline-start:1px solid var(--border);padding-inline:5px 3px;height:22px
+}
+.mist label[data-swatch]{position:relative;cursor:pointer}
+.mist label[data-swatch=jade]{--paint:light-dark(#217e6a,#28725f)}
+.mist label[data-swatch=violet]{--paint:light-dark(#7655b8,#805bc5)}
+.mist .swatches label{display:grid;place-items:center;width:28px;height:34px}
+.mist label[data-swatch] .paint{
+  display:grid;place-items:center;border-radius:50%;
+  width:16px;height:16px;background:var(--paint);color:white;
+  box-shadow:inset 0 0 0 1px light-dark(transparent,#ffffff3d)
+}
+.mist .swatches label.on .paint{outline:1px solid var(--primary);outline-offset:2px}
+.mist .swatches label:hover .paint{outline:1px solid var(--muted);outline-offset:2px}
+.mist .swatches input[type=radio]{
+  position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer
+}
+.mist .swatches input:focus-visible+.paint{outline:2px solid var(--primary);outline-offset:4px}
+.mist .mode-options label[data-swatch] .paint{width:19px;height:19px;border-radius:6px}
+.mist .palette-prefs label input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
+.mist .palette-prefs label:has(input:focus-visible){outline:2px solid var(--primary);outline-offset:3px}
+.mist .palette-prefs label strong{font-weight:530}
+/* Match the visible ink samples to the canvas while preserving the exported pen colors. */
+:root[data-theme=dark] .mist .ink-color span{filter:invert(1) hue-rotate(180deg)}
+:root[data-theme=dark] .mist .ink-color[aria-pressed=true] span{outline-color:#444051}
+@media(prefers-color-scheme:dark){
+  :root[data-theme=system] .mist .ink-color span{filter:invert(1) hue-rotate(180deg)}
+  :root[data-theme=system] .mist .ink-color[aria-pressed=true] span{outline-color:#444051}
+}
+@media(max-width:1120px){
+  .mist .find-trigger{width:34px;min-width:0;justify-content:center;background:none;border:0;margin:0;padding:0}
+  .mist .find-trigger svg{width:18px;height:18px}
+  .mist .find-trigger>span,.mist .find-trigger>kbd{display:none}
+}
+@media(max-width:885px){.mist .quick-links{display:none}}
+@media(max-width:620px){
+  .mist .swatches{padding-inline:2px;border:0}
+  .mist .swatches label{width:26px;height:36px}
+}
+@media(max-width:440px){
+  .mist .swatches label{width:24px}
+  .mist .swatches{padding-inline:0}
+  .mist .swatches label .paint{width:15px;height:15px}
+  .mist.writing .topbar .head-actions{gap:1px}
+}
+@media(max-width:365px){
+  .mist .topbar .wordmark span{display:none}
+  .mist .topbar .wordmark{min-width:28px}
+}
+@media(forced-colors:active){
+  .mist label[data-swatch] input[type=radio]{position:static;width:18px;height:18px;opacity:1}
+  .mist :is(.swatches,.mode-options) label[data-swatch] .paint{display:none}
+  .mist .swatches label.on{outline:2px solid Highlight}
+}

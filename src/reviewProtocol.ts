@@ -1,15 +1,21 @@
 import { z } from 'zod'
-import { attemptSchema, blankAnswer, imageRefs, imageUrl, key, sourceSchema, storedGradeSchema, type Attempt } from './model'
+import { attemptSchema, blankAnswer, imageRefs, imageUrl, key, sourceSchema, storedGradeSchema, submittedAnswerSchema, type Attempt } from './model'
 
-export const panelVersion = '3.0.3'
-export const onSite = import.meta.env?.MODE === 'hosted'
+export const panelVersion = '3.3.0'
 export const inPanel = import.meta.env?.MODE === 'panel'
+const demo = !inPanel && typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('ink-demo') : null
+export const choiceDemo = demo === 'choices'
+export const reviewDemo = demo === 'review'
+export const inkDemo = demo === '1' || choiceDemo || reviewDemo
+export const onSite = import.meta.env?.MODE === 'hosted' && !inkDemo
 export const connected = onSite || inPanel
 export const uploadLimit = 620_000
 export const submissionLimit = 1_650_000
 export const sourceMatch = z.enum(['current', 'other', 'unknown'])
 export type SourceMatch = z.output<typeof sourceMatch>
-export const recordSchema = attemptSchema.omit({ delivery: true, chatSource: true, reviewOnExpiry:true }).extend({ submittedAt: z.iso.datetime() })
+export const recordSchema = attemptSchema.omit({ delivery: true, chatSource: true, reviewOnExpiry:true }).extend({
+  submittedAt: z.iso.datetime(), answers: z.record(key, submittedAnswerSchema),
+})
 export const receiptSchema = z.object({
   attemptId: key, gradingId: key, sourceMatch,
   source: sourceSchema, grade: storedGradeSchema.optional(),

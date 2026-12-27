@@ -1,0 +1,14 @@
+/* <!-- Lucian UX/UI Prompt #103 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#103 --> */
+.u103{width:100%;max-width:400px;min-width:0;font-size:13px}
+.u103 button{font:inherit;color:inherit;cursor:pointer}
+.u103 input[type=range]{min-width:0;width:100%;accent-color:var(--ux-accent)}
+.u103 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.u103{padding:16px 0;max-width:380px}
+.u103 nav{display:flex;align-items:center;flex-wrap:wrap;gap:3px;border-bottom:1px solid var(--ux-line-2);padding-bottom:10px}
+.u103 button{border:0;background:transparent;min-height:44px;padding:8px 10px;border-radius:5px}
+.u103 nav button[aria-current=page]{font-weight:700;color:var(--ux-accent)}
+.u103 nav span{color:var(--ux-ink-3)}
+.u103 .places{display:flex;gap:12px;padding-top:15px;min-height:74px}
+.u103 .place{flex:1;text-align:left;border:1px solid var(--ux-line-2);background:var(--ux-surface);display:flex;gap:10px;align-items:center}
+.u103 .place span{font-size:20px;color:var(--ux-accent)}
+.u103 .empty{margin:14px 10px;color:var(--ux-ink-2);font-size:13px}

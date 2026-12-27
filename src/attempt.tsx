@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, Bookmark, Check, ChevronLeft, Clock3, Clipboard, Download, FileJson, FileText, Flag, Image, Printer, Send, X } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { account } from './storage'
-import { id, partAnswered } from './model'
+import { id, partAnswered, submittedAnswerSchema, type Ink } from './model'
+import { InkPad } from './inkPad'
+import { ScratchPad } from './scratchPad'
+import { InkToolbar, useInkTools, type InkTools } from './inkTools'
+import { inkPng } from './ink'
+import { trialAttempt } from './inkTrial'
 import { FocusButton, ReviewStatus, sendForReview, SourceLabel } from './review'
-import { connected, inPanel } from './reviewProtocol'
+import { connected, inPanel, inkDemo } from './reviewProtocol'
 import { type ImageHandle } from './ui'
 import { useApp } from './context'
 import { blankAnswer, correctionsFor, formatError, formatDate, gradeStatus, isAnswered, latestGrade, names, now, optionsFor, type Answer, type Attempt, type ImageRef, type Question, type State } from './model'
@@ -14,7 +19,9 @@ import { Badge, Editor, Empty, ImageGallery, Markdown, Modal, Notice, QuestionBo
 const elapsed = (until: string, started: string) => Math.max(0, Date.parse(until) - Date.parse(started))
 export function finishAttempt(attempt: Attempt, date = now(), practiceMs = 0) {
   const submittedAt = attempt.deadline && date > attempt.deadline ? attempt.deadline : date
-  return { ...attempt, submittedAt, updatedAt: submittedAt,
+  // Keep the immutable PNG with its question. Editable strokes stay local to drafts.
+  const answers=Object.fromEntries(Object.entries(attempt.answers).map(([key,a])=>[key,submittedAnswerSchema.parse(a)]))
+  return { ...attempt, answers, submittedAt, updatedAt: submittedAt,
     elapsedMs: attempt.mode === 'exam' ? elapsed(submittedAt, attempt.startedAt) : attempt.elapsedMs + practiceMs }
 }
 export function expireAttempts(state: State, outgoing: string[] = []) {
@@ -41,6 +48,13 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
   const [confirm, setConfirm] = useState(false)
   const [slot,setSlot] = useState<HTMLElement|null>(null)
   const [collapsed,setCollapsed] = useState(false)
+  const tools=useInkTools()
+  const [handwriting,setHandwriting]=useState(()=>{
+    try {return inkDemo || localStorage.getItem('studyloop-writing-mode')!=='keyboard'}catch{return true}
+  })
+  const [pinned,setPinned]=useState(true)
+  const [continuous,setContinuous]=useState(false)
+  const scroll=useRef<HTMLDivElement>(null)
   const [syncReview,setSyncReview] = useState(connected && !!attempt.chatSource?.cloud && attempt.reviewOnExpiry!==false)
   useEffect(() => { setSlot(document.getElementById('exam-controls')) }, [attempt.submittedAt])
   useEffect(() => { if (attempt.submittedAt) { setConfirm(false); setClear(false) } },[attempt.submittedAt])
@@ -65,6 +79,9 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
   const timed = Boolean(attempt.deadline)
   const remaining = attempt.deadline ? Math.max(0, Math.ceil((Date.parse(attempt.deadline) - wall) / 1000)) : 0
   const locked = Boolean(attempt.submittedAt || timed && !remaining)
+  const paper = handwriting && !locked
+  const inline = paper && (!pinned || continuous)
+  const fixedChoice = paper && !inline && optionsFor(q).length>0
   const graded = latestGrade(state, attempt.id)
   const result = graded?.results.find(r => r.questionId === q.id)
   const unanswered = questions.filter(question => !isAnswered(overlay[question.id] ?? attempt.answers[question.id])).length
@@ -111,14 +128,21 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
     const stamp = new Date(editedAt).toISOString()
     const spent = delta()
     try {
+      const remove:string[]=[]
       await apply(draft => ({ ...draft, attempts: draft.attempts.map(a => {
         if (a.id !== attempt.id) return a
         if (a.submittedAt || a.deadline && stamp >= a.deadline) throw new Error('答卷已交卷或考试计时结束。')
-        const answer = change(a.answers[questionId] ?? blankAnswer())
+        const prior=a.answers[questionId] ?? blankAnswer()
+        const answer = change(prior)
+        // Retire the previous generated copy in the same transaction, never a user upload.
+        for(const [part,old] of [['',prior] as const,...Object.entries(prior.parts)]) {
+          const oldId=old.ink?.imageId
+          if(oldId?.startsWith('ink-') && old.images.some(i=>i.id===oldId) && (part?answer.parts[part]:answer)?.ink?.imageId!==oldId)remove.push(oldId)
+        }
         if (answer.images.length > 30 || Object.values(answer.parts).some(part => part.images.length > 30)) throw new Error('每个作答区域最多上传 30 张图片。')
         return { ...a, updatedAt: stamp, lastQuestionId: questionId, elapsedMs: a.mode === 'exam' ? elapsed(stamp, a.startedAt) : a.elapsedMs + spent,
           answers: { ...a.answers, [questionId]: answer } }
-      }) }), images.map(({ id, dataUrl }) => ({ id, dataUrl })))
+      }) }), images.map(({ id, dataUrl }) => ({ id, dataUrl })),remove)
     } catch (error) { setFailure(formatError(error)); throw error }
     finally {
       if (ordering.current.get(questionId) === count) {
@@ -139,6 +163,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
     window.dispatchEvent(new Event('studyloop-flush'))
     setCollapsed(false)
     setIndex(target)
+    if(continuous && paper)jump(target)
     const next = questions[target]
     if (!locked && next) void mutate(next.id, a => a).catch(() => undefined)
   }
@@ -185,29 +210,125 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
     {!attempt.submittedAt && <button type="button" className="btn primary submit-answer" disabled={locked}
       onClick={()=>{window.dispatchEvent(new Event('studyloop-flush'));setConfirm(true)}}><Send size={15}/>交卷</button>}
   </div>
-  function area(partId?:string) {
+  function area(question:Question, current:Answer, partId?:string) {
     const label = partId ? '小问 ' + partId : ''
-    const written = partId ? answer.parts[partId] ?? { text:'',images:[] } : answer
-    const patch = (a:Answer,fields:Partial<Pick<Answer,'text'|'images'>>):Answer => partId
-      ? { ...a,parts:{ ...a.parts,[partId]:{ ...(a.parts[partId] ?? {text:'',images:[]}),...fields } } }
+    const read=(a:Answer)=>partId ? a.parts[partId] ?? { text:'',images:[] } : a
+    const written=read(current)
+    const patch = (a:Answer,fields:Partial<Pick<Answer,'text'|'images'|'ink'>>):Answer => partId
+      ? { ...a,parts:{ ...a.parts,[partId]:{ ...read(a),...fields } } }
       : { ...a,...fields }
-    return <AnswerArea key={q.id + '/' + label} text={written.text} label={label} locked={locked}
-      draftKey={[account,attempt.id,q.id,partId].join('/')} onBusy={busy}
-      deadline={attempt.deadline}
-      onText={(text,editedAt)=>mutate(q.id,a=>patch(a,{text}),[],editedAt)}
-      images={written.images} draft={draftImages}
-      add={images=>mutate(q.id,a=>patch(a,{images:[...(partId ? a.parts[partId]?.images ?? [] : a.images),...images.map(stripData)]}),images)}
-      change={images=>changeAnswer(a=>patch(a,{images}))}/>
+    const uploads=(a:Answer)=>read(a).images.filter(img=>img.id!==read(a).ink?.imageId)
+    const saveInk=async (ink:Ink,stamp:number)=>{
+      try {
+        const image:NewImage|undefined=ink.imageId ? { id:ink.imageId, name:(label || '本题')+' · 手写答案.png', rotation:0, dataUrl:inkPng(ink) } : undefined
+        await mutate(question.id,a=>patch(a,{ink,images:[...uploads(a),...(image?[stripData(image)]:[])]}),image?[image]:[],stamp)
+      } catch(error){setFailure(formatError(error));throw error}
+    }
+    return <AnswerArea key={question.id + '/' + label} text={written.text} label={label} locked={locked}
+      draftKey={[account,attempt.id,question.id,partId].join('/')} onBusy={busy}
+      deadline={attempt.deadline} tools={paper ? tools : undefined} ink={written.ink} onInk={saveInk}
+      onText={(text,editedAt)=>mutate(question.id,a=>patch(a,{text}),[],editedAt)}
+      images={uploads(current)} draft={draftImages}
+      add={images=>mutate(question.id,a=>patch(a,{images:[...read(a).images,...images.map(stripData)]}),images)}
+      change={images=>void mutate(question.id,a=>patch(a,{images:[...images,...read(a).images.filter(i=>i.id===read(a).ink?.imageId)]})).catch(()=>undefined)}/>
+  }
+  function material(item:Question) {
+    return <>
+      <div className="question-kicker">{names[item.type]}题{item.tags.length?' · '+item.tags.slice(0,3).join(' / '):''}</div>
+      <QuestionBody q={item}/>
+      {item.source && <p className="meta material-source">来源　{item.source}</p>}
+    </>
+  }
+  function choices(item:Question,current:Answer){
+    return <div className="choice-list" role="group" aria-label="题目选项">
+      {optionsFor(item).map(option=><button key={option.id} type="button" aria-pressed={current.selected.includes(option.id)}
+        className={'choice '+(current.selected.includes(option.id)?'chosen':'')} onClick={()=>select(item,option.id)} disabled={locked}>
+        <span className="letter">{option.id}</span><Markdown text={option.text}/>{current.selected.includes(option.id)&&<Check size={18} className="choice-check"/>}
+      </button>)}
+    </div>
+  }
+  function questionArticle(item:Question,n:number) {
+    const current=overlay[item.id] ?? attempt.answers[item.id] ?? blankAnswer()
+    const scored=graded?.results.find(r=>r.questionId===item.id)
+    const options=optionsFor(item)
+    return <article key={item.id} className="exam-article" data-number={n} aria-label={'第 '+(n+1)+' 题'}
+      onPointerDownCapture={()=>{if(continuous && n!==index)setIndex(n)}}>
+      {inline && <div className={'inline-material'+(item.graph?' has-figure':'')}>
+        <div className="material-number"><strong>第 {n+1} 题</strong><span>{item.points} 分</span></div>
+        {material(item)}
+      </div>}
+      {options.length>0 ? <>
+        {!fixedChoice && choices(item,current)}
+        {paper && <ScratchPad key={item.id} attemptId={attempt.id} questionId={item.id} number={n+1}
+          deadline={attempt.deadline} tools={tools} inline={inline}/>}
+      </> : item.parts.length ? <>
+        {(current.text || current.images.length>0) && <details className="legacy-answer"><summary>旧版整题答案（已保留）</summary>
+          <Markdown text={current.text}/><ImageGallery label="旧版手写图" images={current.images}/></details>}
+        {item.parts.map(part=>{
+          const score=scored?.parts.find(p=>p.id===part.id)
+          const filled=partAnswered(current,part.id)
+          return <section className="sub-question" key={part.id} aria-label={'小问 '+part.id}>
+            <div className="part-title"><strong>({part.id})</strong>
+              {paper && <Markdown text={part.prompt}/>}
+              <span className={filled?'complete':''}>{filled?'已作答':'未作答'}</span>
+              <span>{score ? score.score+' / ' : ''}{part.points} 分</span></div>
+            {!paper && <Markdown text={part.prompt}/>}
+            {area(item,current,part.id)}
+            {score?.feedback && <div className="part-feedback"><strong>批改意见</strong><Markdown text={score.feedback}/></div>}
+          </section>
+        })}
+      </> : area(item,current)}
+      {scored && <div className="actions end"><button className="btn" onClick={()=>go('review/'+attempt.id+'/'+item.id)}>{correctionsFor(state,attempt.id,item.id).length?'查看订正':'查看批改与订正'}</button></div>}
+    </article>
+  }
+  function changeMode(){
+    window.dispatchEvent(new Event('studyloop-flush'))
+    if(handwriting)setContinuous(false)
+    setHandwriting(!handwriting)
+    if(!inkDemo)try{localStorage.setItem('studyloop-writing-mode',handwriting?'keyboard':'pen')}catch{ /* optional preference */ }
+  }
+  function layout(mode:string){
+    window.dispatchEvent(new Event('studyloop-flush'))
+    setContinuous(mode==='all')
+    if(mode!=='all')setPinned(mode==='fixed')
+    setCollapsed(false)
+  }
+  const layoutMode=continuous?'all':pinned?'fixed':'inline'
+  function jump(n:number){
+    const box=scroll.current
+    const target=box?.querySelector<HTMLElement>('[data-number="'+n+'"]')
+    if(box && target)box.scrollTop+=target.getBoundingClientRect().top-box.getBoundingClientRect().top-16
+  }
+  useLayoutEffect(()=>{
+    if(continuous && paper)jump(index)
+  },[continuous,paper])
+  function track(){
+    const box=scroll.current
+    if(!box || !continuous || !paper)return
+    const line=box.getBoundingClientRect().top+Math.min(110,box.clientHeight/3)
+    let n=0
+    for(const child of box.children){
+      if(child.getBoundingClientRect().top>line)break
+      n=Number((child as HTMLElement).dataset.number)
+    }
+    if(box.scrollHeight>box.clientHeight && box.scrollHeight-box.clientHeight-box.scrollTop<2)n=questions.length-1
+    if(n!==index)setIndex(n)
+  }
+  const again=async ()=>{
+    const next=trialAttempt(id())
+    await apply(s=>({...s,attempts:[...s.attempts,next]}))
+    go('attempt/'+next.id)
   }
   return <>
     {attempt.submittedAt && <AnswerExport attempt={attempt}/>}
     <section className={'exam-sheet' + (attempt.submittedAt ? ' submitted' : '')} aria-label="试卷作答">
       <div className="exam-heading">
         <div className="exam-info">
-          <button className="text-button back" onClick={()=>go(attempt.submittedAt ? 'results' : inPanel ? 'panel' : 'library/'+attempt.snapshot.subject.id)}>
+          {inkDemo ? <span className="meta">试写卷 · 仅保存在本机</span> : <button className="text-button back" onClick={()=>go(attempt.submittedAt ? 'results' : inPanel ? 'panel' : 'library/'+attempt.snapshot.subject.id)}>
             <ChevronLeft size={15}/>{attempt.submittedAt ? '返回成绩与批改' : '返回题库'}
-          </button>
-          <span className="meta">{attempt.mode==='exam'?'考试模式':'练习模式'}{attempt.snapshot.exam.demo?' · 示例题':''}</span>
+          </button>}
+          {!inkDemo && <span className="meta">{attempt.mode==='exam'?'考试模式':'练习模式'}{attempt.snapshot.exam.demo?' · 示例题':''}</span>}
+          {inkDemo && attempt.submittedAt && <button className="text-button" onClick={()=>void again().catch(e=>toast(formatError(e),true))}>再写一份</button>}
           <h1 title={attempt.snapshot.exam.title}>{attempt.snapshot.exam.title}</h1>
         </div>
         {!attempt.submittedAt && slot ? createPortal(controls,slot) : controls}
@@ -231,49 +352,46 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
         })}</nav>
         <div className="exam-actions">
           {!locked && <>
+            <div className="write-modes" aria-label="作答方式">
+              <button aria-pressed={handwriting} onClick={()=>{if(!handwriting)changeMode()}}>手写</button>
+              <button aria-pressed={!handwriting} onClick={()=>{if(handwriting)changeMode()}}>键盘</button>
+            </div>
             <button className={'quiet-tool '+(answer.marked?'marked':'')} aria-label={answer.marked?'已标记':'标记待检查'} aria-pressed={answer.marked} title="标记待检查" onClick={()=>changeAnswer(a=>({...a,marked:!a.marked}))}>
               <Flag size={16}/><span>{answer.marked?'已标记':'标记待检查'}</span></button>
-            <button className="quiet-tool" aria-label="清空答案" title="清空本题答案" disabled={!isAnswered(answer) && !pending} onClick={()=>setClear(true)}><X size={16}/><span>清空答案</span></button>
+            <button className="quiet-tool" aria-label="清空答案" title="清空本题答案" disabled={!isAnswered(answer) && !pending} onClick={()=>{window.dispatchEvent(new Event('studyloop-flush'));setClear(true)}}><X size={16}/><span>清空答案</span></button>
           </>}
           {result && <Badge tone={result.score===q.points?'teal':'rose'}>{gradeStatus(q,result.score,answer)} · {result.score}/{q.points}</Badge>}
         </div>
       </div>
-      <div className={'exam-spread'+(collapsed?' folded':'')} id="active-question" key={q.id}>
-        <section className="exam-pane question-pane">
-          <header><div><strong>{hasParts?'公共材料':'题目'}</strong><span>第 {index+1} / {questions.length} 题</span></div>
+      {paper && <div className="ink-bar">
+        <div className="ink-layout" role="group" aria-label="试卷排版">
+          {([['fixed','固定材料'],['inline','题下连写'],['all','整卷连写']] as const).map(([value,title])=>
+            <button type="button" key={value} aria-pressed={layoutMode===value} onClick={()=>layout(value)}>{title}</button>)}
+        </div>
+        <select className="ink-layout-select" aria-label="试卷排版" value={layoutMode} onChange={e=>layout(e.target.value)}>
+          <option value="fixed">固定材料</option><option value="inline">题下连写</option><option value="all">整卷连写</option>
+        </select>
+        <InkToolbar tools={tools}/>
+        <small>{fixedChoice?'选择左侧选项，右侧自由演算':'用笔书写，滚轮翻页'}</small>
+      </div>}
+      <div className={'exam-spread'+(collapsed?' folded':'')+(paper?' ink-spread':'')+(inline?' ink-inline':'')} id="active-question" key={continuous && paper?'all/':q.id}>
+        {!inline && <section className="exam-pane question-pane">
+          <header><div><strong>{fixedChoice?'题目与选项':hasParts?'公共材料':'题目'}</strong><span>第 {index+1} / {questions.length} 题</span></div>
             <button className="text-button fold" aria-expanded={!collapsed} aria-controls="material-scroll" onClick={()=>setCollapsed(!collapsed)}>{collapsed?'展开材料':'收起材料'}</button>
             <span>{q.points} 分</span></header>
           <div id="material-scroll" className="pane-scroll" role="region" aria-label="题干与材料" tabIndex={0}>
-            <div className="question-kicker">{names[q.type]}题{q.tags.length?' · '+q.tags.slice(0,3).join(' / '):''}</div>
-            <QuestionBody q={q}/>
-            {q.source && <p className="meta material-source">来源　{q.source}</p>}
+            {material(q)}
+            {fixedChoice && choices(q,answer)}
           </div>
-        </section>
+        </section>}
         <section className="exam-pane answer-pane">
-          <header><div><strong>{hasParts?'分步作答':'我的作答'}</strong><span>{hasParts?q.parts.length+' 个小问':names[q.type]}</span></div>
-            <span>{hasParts?'独立计分':locked?'原答卷':'第 '+(index+1)+' 题'}</span></header>
-          <div className="pane-scroll" role="region" aria-label="作答区" tabIndex={0}>
-            {optionsFor(q).length>0 ? <div className="choice-list" aria-label="题目选项">
-              {optionsFor(q).map(option=><button key={option.id} type="button" aria-pressed={answer.selected.includes(option.id)}
-                className={'choice '+(answer.selected.includes(option.id)?'chosen':'')} onClick={()=>select(q,option.id)} disabled={locked}>
-                <span className="letter">{option.id}</span><Markdown text={option.text}/>{answer.selected.includes(option.id)&&<Check size={18} className="choice-check"/>}
-              </button>)}
-            </div> : hasParts ? <>
-              {(answer.text || answer.images.length>0) && <details className="legacy-answer"><summary>旧版整题答案（已保留）</summary>
-                <Markdown text={answer.text}/><ImageGallery label="旧版手写图" images={answer.images}/></details>}
-              {q.parts.map(part=>{
-                const score=result?.parts.find(p=>p.id===part.id)
-                const filled=partAnswered(answer,part.id)
-                return <section className="sub-question" key={part.id} aria-label={'小问 '+part.id}>
-                  <div className="part-title"><strong>({part.id})</strong><span className={filled?'complete':''}>{filled?'已作答':'未作答'}</span>
-                    <span>{score ? score.score+' / ' : ''}{part.points} 分</span></div>
-                  <Markdown text={part.prompt}/>
-                  {area(part.id)}
-                  {score?.feedback && <div className="part-feedback"><strong>批改意见</strong><Markdown text={score.feedback}/></div>}
-                </section>
-              })}
-            </> : area()}
-            {result && <div className="actions end"><button className="btn" onClick={()=>go('review/'+attempt.id+'/'+q.id)}>{correctionsFor(state,attempt.id,q.id).length?'查看订正':'查看批改与订正'}</button></div>}
+          {fixedChoice ? <header className="scratch-header"><div><strong>草稿纸</strong>
+            <span>{answer.selected.length?'已选 '+answer.selected.join('、'):'尚未选择'}</span></div>
+            <span>仅本机保存，不随卷提交</span></header> :
+            !inline && <header><div><strong>{paper?'手写答题纸':hasParts?'分步作答':'我的作答'}</strong><span>{hasParts?q.parts.length+' 个小问':names[q.type]}</span></div>
+              <span>{hasParts?'独立计分':locked?'原答卷':'第 '+(index+1)+' 题'}</span></header>}
+          <div className="pane-scroll" role="region" aria-label={fixedChoice?'草稿区':'作答区'} tabIndex={0} ref={scroll} onScroll={track}>
+            {continuous && paper ? questions.map(questionArticle) : questionArticle(q,index)}
           </div>
         </section>
       </div>
@@ -296,17 +414,20 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
       <div className="actions end"><button className="btn" onClick={()=>setConfirm(false)}>继续作答</button>
         <button className="btn primary" onClick={()=>void finish()} disabled={working||pending>0||locked||Boolean(failure)}>确认交卷</button></div>
     </div></Modal>}
-    {clear && <Modal title="清空本题答案" close={()=>setClear(false)}><div className="flow"><p>将清空本题的选项、文字及各小问的图片，包括旧版整题答案。</p><div className="actions end"><button className="btn" onClick={()=>setClear(false)}>取消</button><button className="btn danger" disabled={pending>0} onClick={()=>{ changeAnswer(a=>({...blankAnswer(),marked:a.marked}));setClear(false) }}>确认清空</button></div></div></Modal>}
+    {clear && <Modal title="清空本题答案" close={()=>setClear(false)}><div className="flow"><p>{optionsFor(q).length ?
+      '将取消第 '+(index+1)+' 题的选择，保留本机草稿。' :
+      '将清空第 '+(index+1)+' 题的文字、笔迹及各小问的图片，包括旧版整题答案。'}</p><div className="actions end"><button className="btn" onClick={()=>setClear(false)}>取消</button><button className="btn danger" disabled={pending>0} onClick={()=>{ changeAnswer(a=>({...blankAnswer(),marked:a.marked}));setClear(false) }}>确认清空</button></div></div></Modal>}
   </>
 }
 
-function AnswerArea({text,label,locked,onText,images,draft,add,change,draftKey,onBusy,deadline}:{
+function AnswerArea({text,label,locked,onText,images,draft,add,change,draftKey,onBusy,deadline,tools,ink,onInk}:{
   text:string; label:string; locked:boolean; onText:(text:string,editedAt:number)=>Promise<void>; images:ImageRef[]; deadline?:string
   draft:Map<string,string>; add:(images:NewImage[])=>Promise<void>; change:(images:ImageRef[])=>void
-  draftKey:string; onBusy:(delta:number)=>void
+  draftKey:string; onBusy:(delta:number)=>void; tools?:InkTools; ink?:Ink; onInk:(sheet:Ink,stamp:number)=>Promise<void>
 }) {
   const receiver=useRef<ImageHandle>(null)
-  return <>
+  const [expanded,setExpanded]=useState(Boolean(text || images.length))
+  const fields=<>
     {locked ? <div className="answer-read"><Markdown text={text || (images.length?'见手写图片。':'未作答。')}/></div>
       : <Editor label={label ? label+' 答案' : '我的答案'} value={text} change={onText} deadline={deadline}
         draftKey={draftKey} onBusy={onBusy} onFiles={files=>void receiver.current?.ingest(files)}
@@ -314,8 +435,22 @@ function AnswerArea({text,label,locked,onText,images,draft,add,change,draftKey,o
     <ImageGallery receiver={receiver} onBusy={onBusy} label={label ? label+' 图片':'手写图片'} images={images} draft={draft}
       add={locked?undefined:add} change={locked?undefined:change}/>
   </>
+  if(!tools)return <>
+    {!locked && ink?.imageId && <p className="ink-existing">已保留本题笔迹，切换到「手写」可继续编辑。</p>}
+    {fields}
+  </>
+  return <div className="ink-answer" onPaste={e=>{
+    const files=[...e.clipboardData.files]
+    if(!e.defaultPrevented && files.length){e.preventDefault();setExpanded(true);void receiver.current?.ingest(files)}
+  }}>
+    <InkPad label={label || '本题'} draftKey={draftKey} value={ink} tools={tools} onBusy={onBusy} deadline={deadline}
+      compact={!!label} onSave={onInk}/>
+    <button type="button" className="ink-extras" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+      {expanded?'收起文字与图片':'文字与图片'}{!expanded && (text || !!images.length)?' · 已添加':''}
+    </button>
+    <div className="ink-extra-fields" hidden={!expanded}>{fields}</div>
+  </div>
 }
-
 export function AnswerExport({ attempt, onResults=false }: { attempt: Attempt; onResults?:boolean }) {
   const { go, toast } = useApp()
   const [busy, setBusy] = useState(false)
@@ -383,3 +518,4 @@ export function PrintPage({ attempt }: { attempt: Attempt }) {
     </article>
   </div>
 }
+

@@ -158,3 +158,4 @@ export const protocols = [
 export const sampleScope: Pick<QuestionSet, 'subject' | 'chapter' | 'section'> = {
   subject: questionExample.subject, chapter: questionExample.chapter, section: questionExample.section,
 }
+

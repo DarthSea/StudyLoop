@@ -9,7 +9,8 @@ import { DesktopPanel, type useDesktop } from './desktop'
 import { Badge, Empty, Notice } from './ui'
 import { sourceSchema, type ChatSource } from './model'
 
-export const hosted = import.meta.env.MODE === 'hosted'
+import { onSite } from './reviewProtocol'
+export const hosted = onSite
 const scope = z.object({ id: z.string(), name: z.string() })
 const metadata = z.object({
   source: sourceSchema.optional(),
@@ -172,3 +173,4 @@ export function ChatImports({ status, sync, desktop }: ReturnType<typeof useClou
     </section>
   </>
 }
+

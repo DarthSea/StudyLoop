@@ -138,7 +138,7 @@ export async function batchPayload(state: State, input: Row[], mode: BatchMode, 
       attemptId: attempt.id, startedAt: attempt.startedAt, submittedAt: attempt.submittedAt, elapsedMs: attempt.elapsedMs,
       question: q, options: optionsFor(q), unanswered: !isAnswered(answer),
       answer: answer && { ...answer, images: answer.images.map(resolved), parts: Object.fromEntries(Object.entries(answer.parts).map(([id, value]) => [id, { ...value, images: value.images.map(resolved) }])) },
-      grade: result, status: result && status, times, corrections: corrections.map(correction => ({ ...correction, images: correction.images.map(resolved) })),
+      grade: result, status: result && status, times, corrections: corrections.map(({ink:_ink,...correction}) => ({ ...correction, images: correction.images.map(resolved) })),
     })),
     gradingHistory: state.grades.filter(g => rows.some(r => r.attempt.id === g.attemptId)).map(g => ({
       ...g, results: g.results.filter(result => rows.some(r => r.attempt.id === g.attemptId && r.q.id === result.questionId)),
@@ -149,3 +149,4 @@ export async function batchPayload(state: State, input: Row[], mode: BatchMode, 
 export function analysisText(payload: Awaited<ReturnType<typeof batchPayload>>) {
   return `# StudyLoop 学习分析\n\n${analysisPrompt}\n\n${questionPrompt}\n\n## 数据\n\n\`\`\`json\n${stringify(payload)}\n\`\`\``
 }
+

@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import { readFile, access } from 'node:fs/promises'
+import {resolve} from 'node:path'
 import { chromium } from 'playwright-core'
 import worker from '../hosted-dist/server/index.js'
 
@@ -30,9 +31,10 @@ export const data={
 }
 export const baseline = await readFile(new URL('../drizzle/0000_studyloop_imports.sql',import.meta.url),'utf8')
 export const migration = await readFile(new URL('../drizzle/0001_studyloop_review.sql',import.meta.url),'utf8')
+export const changes=(await Promise.all(JSON.parse(await readFile(new URL('../drizzle/meta/_journal.json',import.meta.url),'utf8')).entries.slice(2).map(e=>readFile(new URL('../drizzle/'+e.tag+'.sql',import.meta.url),'utf8')))).join('\n')
 export function database(name=':memory:', initialize=true) {
   const store=new DatabaseSync(name)
-  if(initialize) store.exec(baseline+'\n'+migration)
+  if(initialize) store.exec(baseline+'\n'+migration+'\n'+changes)
   const env={DB:{prepare: sql=>({bind:(...params)=>({
     first: async()=>store.prepare(sql).get(...params)??null,
     all: async()=>({results:store.prepare(sql).all(...params)}),
@@ -54,7 +56,7 @@ export const workspace=(db,request,owner=user,sessionId=session)=>call(db,'study
 export async function chrome(){
   for(const path of [process.env.STUDYLOOP_CHROME,'C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/usr/bin/chromium','/usr/bin/google-chrome'].filter(Boolean)){
     try{await access(path)}catch{continue}
-    return chromium.launch({headless:true,executablePath:path,timeout:18000})
+    return chromium.launch({headless:true,executablePath:path,downloadsPath:resolve('.test-results/downloads'),timeout:18000})
   }
   throw Error('Chromium missing')
 }
@@ -78,6 +80,7 @@ export async function startGraph(page,link){
   await page.goto(link)
   await click(page,'进入答题')
   await page.getByRole('button',{name:/第 4 题，/}).click()
+  await click(page,'键盘')
   await page.getByLabel('小问 a 答案',{exact:true}).waitFor()
 }
 export { worker }

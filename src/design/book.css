@@ -1,0 +1,22 @@
+/* Clothbound subjects. The same selectors are used on the shelf, in search and in the filter. */
+.bound-volume{
+  display:block;width:100%;height:auto;flex:none;color:var(--print);
+  filter:drop-shadow(0 1px 1px #1f15251c) drop-shadow(2px 7px 5px light-dark(#21103925,#05040b65));
+}
+.ink-violet,[data-palette=jade] .ink-pine{--cloth:#7863ac;--shade:#473574;--print:#fffaf3;--foil:#ffd89b;--rim:#382b55}
+.ink-pine,[data-palette=jade] .ink-violet{--cloth:#35776f;--shade:#15504c;--print:#fffbed;--foil:#e7cb8b;--rim:#193831}
+.ink-blue{--cloth:#d9e9f6;--shade:#a5c4e1;--print:#19395c;--foil:#4f7dab;--rim:#6285a6}
+.ink-sand{--cloth:#f5e4c9;--shade:#e7ba82;--print:#66381f;--foil:#b8642e;--rim:#9b6640}
+.ink-rose{--cloth:#f3dbda;--shade:#d7a1ae;--print:#642941;--foil:#a0395d;--rim:#995e71}
+.ink-ocean{--cloth:#366381;--shade:#203553;--print:#ecfafd;--foil:#f0cfa8;--rim:#1f3044}
+.ink-sage{--cloth:#dcebd6;--shade:#a5c7ac;--print:#1b4538;--foil:#256e52;--rim:#54876e}
+.ink-ochre{--cloth:#ede7d0;--shade:#e5cc8c;--print:#523f19;--foil:#846421;--rim:#806a38}
+.ink-indigo{--cloth:#46568b;--shade:#26244f;--print:#f4f3ff;--foil:#fbce9a;--rim:#221e49}
+.ink-claret{--cloth:#9d5d6d;--shade:#6f3344;--print:#fff2e5;--foil:#edc691;--rim:#511b30}
+.reduced-volume{width:30px;filter:drop-shadow(0 2px 1px #140c2724)}
+.mist .book-cover{display:grid;place-items:center}
+.book-cover .reduced-volume{height:100%;width:auto;max-width:100%}
+.u031 .volume-flag{display:grid;place-items:center;width:30px;flex:none}
+.u031 .volume-flag .bound-volume{width:23px}
+.mist .sidebar .bound-volume{width:17px}
+.mist .u046 .book-cover{width:28px;height:30px}

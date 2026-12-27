@@ -64,7 +64,9 @@ test('V3 私人站端到端 · 实际 Chromium、Worker、SQLite、MCP JSON-RPC'
     const diagram=await page.locator('.graph').boundingBox()
     const pane=await page.getByRole('region',{name:'题干与材料'}).boundingBox()
     assert.ok(diagram.y+diagram.height<=pane.y+pane.height,'常见笔记本分辨率可见完整配图')
-    await page.setViewportSize({width:760,height:600})
+    // With compact system fonts the complete fixture fits at 600px. Exercise both scroll areas.
+    await page.setViewportSize({width:760,height:520})
+    await checkFit(page)
     const positions=await page.evaluate(()=>{
       const [left,right]=document.querySelectorAll('.pane-scroll')
       left.scrollTop=60

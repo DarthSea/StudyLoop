@@ -9,6 +9,7 @@ const web = await mkdtemp(join(tmpdir(), 'studyloop-ui-'))
 const moduleId = '\0studyloop-hosted-entry'
 const types = {
   '.jpg': 'image/jpeg',
+  '.mjs':'text/javascript; charset=utf-8',
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json',
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf',
@@ -32,6 +33,7 @@ async function buildPanel() {
       name:'studyloop-panel-assets',enforce:'pre',
       transform(source,id) {
         if (id.endsWith('/katex.min.css')) return source.replace(/,url\([^)]+\.woff\) format\("woff"\),url\([^)]+\.ttf\) format\("truetype"\)/g,'')
+        if (id.endsWith('/src/style.css')) return source.replaceAll("url('./reading.jpg')",'none')
       },
       resolveId(name) { if (name==='./seed') return '\0panel-empty' },
       load(id) { if (id==='\0panel-empty') return 'export const seed=()=>({subjects:[],chapters:[],sections:[],papers:[],attempts:[],grades:[],corrections:[],theme:"system"})' },
@@ -53,7 +55,15 @@ async function buildPanel() {
 
 try {
   const panel = await buildPanel()
-  await build({ mode: 'hosted', build: { outDir: web, emptyOutDir: true } })
+  await build({ mode: 'hosted', build: { outDir: web, emptyOutDir: true },
+    plugins:[{
+      name:'studyloop-woff2',enforce:'pre',
+      transform(source,id){
+        // Match the panel's WOFF2 delivery. Keep every KaTeX font family and weight.
+        if(id.endsWith('/katex.min.css'))return source.replace(/,url\([^)]+\.woff\) format\("woff"\),url\([^)]+\.ttf\) format\("truetype"\)/g,'')
+      },
+    }]
+  })
   const entries = Object.fromEntries(await collect(web))
   const bundle = await rolldown({
     input: 'studyloop-hosted-entry',
@@ -99,3 +109,4 @@ try {
 } finally {
   await rm(web, { recursive: true, force: true })
 }
+

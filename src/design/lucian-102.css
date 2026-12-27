@@ -1,0 +1,12 @@
+/* <!-- Lucian UX/UI Prompt #102 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#102 --> */
+.u102{width:100%;max-width:400px;min-width:0;font-size:13px}
+.u102 button{font:inherit;color:inherit;cursor:pointer}
+.u102 input[type=range]{min-width:0;width:100%;accent-color:var(--ux-accent)}
+.u102 .sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.u102{max-width:350px;padding:10px 4px}
+.u102 button{border:0;background:transparent;min-height:44px;padding:8px 12px;text-align:left;width:100%;border-radius:6px}
+.u102 .folder{display:flex;gap:10px;align-items:center;font-weight:650}
+.u102 .arrow{width:12px;transition:transform .2s}
+.u102 [aria-expanded=true] .arrow{transform:rotate(90deg)}
+.u102 .branch{margin-left:21px;padding-left:10px;border-left:1px solid var(--ux-line-2)}
+.u102 .file[aria-pressed=true]{background:var(--ux-accent-soft);color:var(--ux-accent);box-shadow:inset 2px 0 var(--ux-accent)}

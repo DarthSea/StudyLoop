@@ -1,4 +1,4 @@
-import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react'
 import { ArrowDown, ArrowUp, Check, FileImage, ImagePlus, RotateCw, Trash2, X, ZoomIn } from 'lucide-react'
 import { micromark } from 'micromark'
 import { gfm, gfmHtml } from 'micromark-extension-gfm'
@@ -59,9 +59,12 @@ export function Markdown({ text, className = '' }: { text: string; className?: s
   return <div className={`markdown ${className}`} dangerouslySetInnerHTML={{ __html: content }} />
 }
 
+import {locationOf} from './learning/material'
 export function QuestionBody({ q }: { q: Question }) {
   return <>
     <Markdown text={q.prompt} />
+    {q.citations?.map((c,i)=><small className="meta question-citation" key={i}>{c.type} · {import.meta.env.MODE==='hosted'?
+      <a href={'#materials/'+c.id+'/'+c.position} target="_blank" rel="noopener noreferrer">{locationOf(c,c.position)}</a>:locationOf(c,c.position)}</small>)}
     {q.graph && <Graph graph={q.graph} />}
     {q.media.map((img, i) => <figure className="question-media" key={i}><img alt={img.alt} src={img.dataUrl} /><figcaption>{img.alt}</figcaption></figure>)}
   </>
@@ -169,7 +172,8 @@ export function Editor({ label, value, change, disabled, help, draftKey, onBusy,
     clearTimeout(d.timer)
     if (!composing) d.timer = window.setTimeout(flush,Math.max(0,Math.min(200,2000-(editedAt-d.firstEdit))))
   }
-  useEffect(()=>{
+  // Restore the last buffered edit before the textarea is first painted after a reload.
+  useLayoutEffect(()=>{
     if (!key) return
     const d=draft.current
     d.mounted=true
@@ -257,7 +261,7 @@ export function ImageGallery({ images, draft, change, add, label = '手写图片
       onPaste={e => { const files = [...e.clipboardData.files]; if (files.length) { e.preventDefault(); void ingest(files) } }}>
       <input ref={field} type="file" className="sr-only" aria-label={`上传${label}`} multiple accept="image/png,image/jpeg,image/webp,image/gif,image/avif" onChange={e => void ingest([...(e.target.files ?? [])])} />
       <ImagePlus size={20} />
-      <div><button type="button" className="text-button" disabled={busy} onClick={() => field.current?.click()}>{busy ? '读取图片…' : receiver ? '上传手写答案' : `上传${label}`}</button><small>也可拖入图片，或在此处粘贴截图</small></div>
+      <div><button type="button" className="text-button" disabled={busy} onClick={() => field.current?.click()}>{busy ? '读取图片…' : receiver && label!=='订正图片' ? '上传手写答案' : '上传'+label}</button><small>也可拖入图片，或在此处粘贴截图</small></div>
     </div>}
     <Notice message={failure} kind="error" />
     {!!images.length && <div className="thumbs">{images.map((img, i) => <div className="thumb" key={img.id}>
@@ -283,3 +287,4 @@ export function Badge({ children, tone = '' }: { children: ReactNode; tone?: str
 export function CheckLabel({ children, shown }: { children: ReactNode; shown: boolean }) {
   return <span className={shown ? 'complete' : 'muted'}>{shown && <Check size={15} />} {children}</span>
 }
+

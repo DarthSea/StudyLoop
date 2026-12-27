@@ -54,10 +54,11 @@ test('平台发现、原插件两个工具、应用可见性和资源隔离',asy
   assert.ok(discovery.capabilities.resources)
   const listing=await rpc(db,'tools/list')
   assert.equal(listing.cacheScope,'private')
-  assert.deepEqual(listing.tools.map(x=>x.name),['list_studyloop_catalog','import_question_set','open_studyloop','get_studyloop_submission','save_studyloop_grade','studyloop_workspace'])
+  assert.deepEqual(listing.tools.slice(0,6).map(x=>x.name),['list_studyloop_catalog','import_question_set','open_studyloop','get_studyloop_submission','save_studyloop_grade','studyloop_workspace'])
+  for(const name of ['list_studyloop_tasks','save_studyloop_task','search_studyloop_materials','read_studyloop_material'])assert.equal(listing.tools.filter(t=>t.name===name).length,1)
   const open=listing.tools[2]
   assert.deepEqual(open._meta['openai/ui'].entrypoints,[{type:'thread'}])
-  assert.deepEqual(listing.tools.at(-1)._meta.ui.visibility,['app'])
+  assert.deepEqual(listing.tools.find(t=>t.name==='studyloop_workspace')._meta.ui.visibility,['app'])
   const uri=open._meta.ui.resourceUri
   assert.equal(listing.tools[1]._meta.ui.resourceUri,uri)
   ok(await saveSet(db))

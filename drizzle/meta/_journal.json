@@ -15,6 +15,20 @@
       "when": 1798070400000,
       "tag": "0001_studyloop_review",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798329600000,
+      "tag": "0002_studyloop_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798329660000,
+      "tag": "0003_studyloop_materials",
+      "breakpoints": true
     }
   ]
 }

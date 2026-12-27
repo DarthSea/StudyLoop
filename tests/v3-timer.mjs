@@ -29,6 +29,7 @@ test('真实一分钟计时，末次输入先于锁卷，自动同步尊重考�
     if(!sync)await box.uncheck()
     await click(page,'进入答题')
     await page.getByRole('button',{name:/第 4 题，/}).click()
+    await click(page,'键盘')
     const input=page.getByLabel('小问 a 答案',{exact:true})
     await input.fill('开始作答。')
     await waitText(page,'已自动保存')

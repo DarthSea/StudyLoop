@@ -4,7 +4,7 @@
 
 ## 准备自己的环境
 
-1. 在支持 Worker 和 MCP 的托管环境中使用自己的项目。将独立数据库绑定到 `DB`，按文件名顺序应用 [0000](../drizzle/0000_studyloop_imports.sql) 和 [0001](../drizzle/0001_studyloop_review.sql) 迁移。
+1. 在支持 Worker 和 MCP 的托管环境中使用自己的项目。将独立数据库绑定到 `DB`，按文件名顺序应用 drizzle/ 下的 0000—0003 SQL 迁移。为资料库绑定独立私有 R2 兼容对象存储 `BUCKET`；不要公开对象或用公共 bucket。
 2. 使用 ChatGPT Sites 时，将 [hosting.example.json](../.openai/hosting.example.json) 复制为 `.openai/hosting.json`，用自己项目的 ID 替换占位符。真实配置已加入 Git 忽略清单。
 3. 运行 `npm ci` 和 `npm run build:hosted`。生成的 Worker 入口为 `hosted-dist/server/index.js`。需要约定目录 `dist` 的发布工具可在干净的发布工作区执行 `node scripts/build-hosted.mjs dist`。发布时保留托管清单和数据库迁移。
 4. 将站点设为仅允许预期用户访问，并在支持的客户端连接自己部署的 MCP 服务。确认未登录访问会被拒绝，再使用个人资料。参考 [OpenAI 插件扩展文档](https://developers.openai.com/plugins/build/extensions)。
@@ -31,3 +31,15 @@
 草稿保存在作答入口所在浏览器的本地存储中。启用交卷同步后，答卷与手写图副本会保存到部署者自己的数据库。若客户端允许，原生面板通过 `ui/message` 向当前对话请求批改。已绑定来源的答卷在读取和写回时需通过会话校验。只有保存工具返回成功回执后才算完成入库。
 
 客户端可能不支持消息发送、图片附件或自动收起面板。遇到超时先查询批改结果，再决定是否补发。独立网页可以复制批改请求到原对话，也可以导出答卷、导入评分 JSON 或手动批改。具体数据格式见 [AI 协议](AI_PROTOCOL.md)。
+
+## 今日任务与资料库
+
+学习任务需要迁移 0002，资料库需要迁移 0003 与 BUCKET 私有对象存储绑定。完整功能说明和工具调用示例见 [LEARNING.md](LEARNING.md)。静态版不具备真实云端任务、文件存储和 MCP 后端。跨宿主自动回传和手写图片支持以实际客户端为准。
+
+### 部署后如何使用资料库
+
+1. 在你自己的托管项目创建独立 D1 数据库和私有 R2 bucket，绑定名称分别为 DB 与 BUCKET；仅自己的部署人员执行迁移。Sites 示例配置包含这两个绑定的名称，不包含任何真实项目 ID。
+2. 构建并发布，同步本人的插件。站点只允许预期用户访问；确认未登录请求被拒绝且资料库仅显示当前用户的文件。
+3. 打开站点的资料库（/#materials），选科目、章节、年份和资料类型后上传 PDF、DOCX 或图片。可以翻页、检索、下载、导出和删除；当前每份最多 10 MB，原件总量 128 MB，非云厂商计费额度。
+4. 在支持 MCP 的聊天中选择自己连接的 StudyLoop，请 AI 使用 search_studyloop_materials 和 read_studyloop_material 按需查阅，再用 import_question_set 保存带引用的题目。首次安装后验证工具是否可见；若宿主暂不支持，可复制网页的资料摘录与来源到学习聊天。
+5. 不需要买模型 API 来使用本地版。云端版也不包含独立的收费模型；由用户使用已连接的 AI 对话工具完成教学和出题。离线静态版不会访问别人的云端资料库。

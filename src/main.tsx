@@ -1,11 +1,21 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import './browserValidation'
+import { lazy,Suspense,useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import {CalendarCheck2,FolderOpen} from 'lucide-react'
+import {usePlanProgress} from './learning/client'
 import { createRoot } from 'react-dom/client'
-import { ArrowDownToLine, ArrowLeft, BookOpen, ChartNoAxesCombined, CalendarDays, ChevronRight, Pin, PinOff, CircleHelp, CloudDownload, HardDrive, Infinity as Loop, FileCheck2, Import, LayoutDashboard, Menu, Moon, NotebookPen, Settings, Sun, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowLeft, BookOpen, ChartNoAxesCombined, ChevronRight, Pin, PinOff, CircleHelp, CloudDownload, HardDrive, Infinity as Loop, FileCheck2, Import, LayoutDashboard, PanelLeft, Moon, NotebookPen, Settings, Sun, X, Search } from 'lucide-react'
 import { context, type Apply } from './context'
 import { formatError, type State } from './model'
 import { loadState, selectLibrary, subscribe, updateState } from './storage'
 import { useDesktop } from './desktop'
-import { Dashboard, AnalysisPage, BatchPage, WrongsPage } from './dashboard'
+import { AnalysisPage, BatchPage } from './dashboard'
+import { Home } from './design/Home'
+import { Book } from './design/Book'
+import { useNotifications } from './design/Toasts'
+import { Mark, Swatches, useAppearance } from './design/Appearance'
+import { Palette, mac } from './design/Palette'
+import { Popup } from './design/Popup'
+import { WrongsPage, initialBook } from './wrongBook'
 import { LibraryPage } from './library'
 import { ImportPage } from './import'
 import { AttemptPage, expireAttempts, PrintPage } from './attempt'
@@ -15,14 +25,25 @@ import { ChatImports, hosted, useCloudSync } from './cloud'
 import { Empty, Notice } from './ui'
 import { useReviewFeed, restoreAttempt, sendForReview } from './review'
 import { acceptPaper, PanelHome } from './panel'
-import { inPanel, panelVersion } from './reviewProtocol'
+import { inPanel, inkDemo, panelVersion, reviewDemo } from './reviewProtocol'
 import { launcher } from './bridge'
 import './style.css'
 import './v3.css'
+import './ink.css'
+import './wrongBook.css'
+import './reviewWriting.css'
+import './design/lucian.css'
+import './design/theme.css'
+import './design/palette.css'
+
+const Materials=import.meta.env.MODE==='hosted'?lazy(()=>import('./learning/Materials')):null
+const Planner=import.meta.env.MODE==='hosted'?lazy(()=>import('./learning/Planner')):null
+const shortcuts = [['home','首页'],...(hosted?[['tasks','今日任务'],['materials','资料库']]:[]),['library','题库'],['wrongs','错题本'],['results','成绩'],['analysis','学习分析']]
 
 const groups = [
   { title: '学习工作台', links: [
     { path: 'home', name: '学习仪表盘', icon: LayoutDashboard },
+    ...(hosted?[{path:'tasks',name:'今日学习任务',icon:CalendarCheck2},{path:'materials',name:'云端资料库',icon:FolderOpen}]:[]),
     { path: 'library', name: '科目与试卷', icon: BookOpen },
     { path: 'import', name: '题目导入', icon: Import },
     ...(hosted ? [{ path: 'cloud', name: '聊天导入', icon: CloudDownload }] : []),
@@ -35,10 +56,13 @@ const groups = [
     { path: 'settings', name: '设置与备份', icon: Settings },
   ] },
 ]
-const currentRoute = () => location.hash.slice(1) || (inPanel ? 'panel' : 'home')
+const currentRoute = () => location.hash.slice(1) || (reviewDemo ? 'review/ink-trial/tree' : inkDemo ? 'attempt/ink-trial' : inPanel ? 'panel' : 'home')
 
 function App() {
   const [state, setState] = useState<State>()
+  const appearance=useAppearance(state?.theme)
+  const [search,setSearch]=useState(false)
+  const [focusSidebar,setFocusSidebar]=useState(false)
   const [fatal, setFatal] = useState('')
   const [outdated,setOutdated]=useState(false)
   useEffect(()=>{
@@ -55,7 +79,16 @@ function App() {
     return () => clearTimeout(timer)
   }, [today])
   const [route, setRoute] = useState(currentRoute)
+  const [book,setBook] = useState(initialBook)
   const [menu, setMenu] = useState(false)
+  useEffect(()=>{
+    if (menu && focusSidebar) {
+      const navigation=document.getElementById('navigation')
+      const link = navigation?.querySelector<HTMLElement>('a[aria-current=page]') ?? navigation?.querySelector<HTMLElement>('a')
+      link?.focus()
+      setFocusSidebar(false)
+    }
+  },[menu,focusSidebar])
   const [pinned,setPinned] = useState(()=>{try{return sessionStorage.getItem('studyloop-pin')==='1'}catch{return false}})
   const hover = useRef(0)
   const cancelHover = () => window.clearTimeout(hover.current)
@@ -72,14 +105,14 @@ function App() {
     window.addEventListener('keydown',close)
     return ()=>{cancelHover();window.removeEventListener('keydown',close)}
   },[menu,pinned])
-  const [notification, setNotification] = useState<{ message: string; error: boolean; stamp: number }>()
+  const {notify:toast,region}=useNotifications(Boolean(state))
+  usePlanProgress(state,toast)
   const go = useCallback((path: string) => {
     setRoute(path)
     location.hash = path
     setMenu(false)
     window.scrollTo({ top: 0 })
   }, [])
-  const toast = useCallback((message: string, error = false) => setNotification({ message, error, stamp: Date.now() }), [])
   const apply: Apply = useCallback(async (transform, images, remove) => {
     const next = await updateState(transform, images, remove)
     setState(next)
@@ -108,18 +141,24 @@ function App() {
     return subscribe(() => void loadState(false).then(setState).catch(error => toast(formatError(error), true)))
   }, [toast])
   useEffect(() => {
-    const navigate = () => { setRoute(currentRoute()); setMenu(false); window.scrollTo({ top: 0 }) }
+    const navigate = () => { setRoute(currentRoute()); setMenu(false); setSearch(false); window.scrollTo({ top: 0 }) }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
   useEffect(() => {
-    document.documentElement.dataset.theme = state?.theme ?? 'system'
-  }, [state?.theme])
-  useEffect(() => {
-    if (!notification) return
-    const timer = setTimeout(() => setNotification(undefined), notification.error ? 8500 : 5300)
-    return () => clearTimeout(timer)
-  }, [notification])
+    if (!state || route.startsWith('review/') || route.startsWith('attempt/') || route.startsWith('print/')) return
+    const shortcut=(e:KeyboardEvent)=>{
+      if (e.isComposing || e.defaultPrevented || document.querySelector('dialog[open]')) return
+      if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k') {
+        e.preventDefault()
+        cancelHover()
+        setMenu(false)
+        setSearch(true)
+      }
+    }
+    window.addEventListener('keydown',shortcut)
+    return ()=>window.removeEventListener('keydown',shortcut)
+  },[route,Boolean(state)])
   useEffect(() => {
     if (!state) return
     const set = state.attempts.filter(a => a.deadline && !a.submittedAt)
@@ -151,36 +190,39 @@ function App() {
     review: 'wrongs',
   }
   const active = activePages[page] ?? page
-  const currentLink = groups.flatMap(group => group.links).find(link => link.path === active)
-  const navName = page === 'attempt' ? (attempt?.submittedAt ? '查看答卷' : '正在作答') : currentLink?.name ?? '学习工作台'
   const missing = <Empty title="没有找到这条记录" text="可以返回题库或成绩页面。"><button className="btn" onClick={() => go('home')}><ArrowLeft size={16} />返回首页</button></Empty>
   let content: ReactNode
   switch (page) {
     case 'panel': content = inPanel ? <PanelHome/> : missing; break
-    case 'home': content = <Dashboard today={today} />; break
+    case 'home': content = <Home today={today} scene={appearance.scene} />; break
+    case 'materials': content = hosted&&Materials?<Suspense fallback={<p>正在打开资料库…</p>}><Materials key={route} focus={first} position={Number(second)||1}/></Suspense>:missing;break
+    case 'tasks': content = hosted&&Planner?<Suspense fallback={<p>正在打开学习清单…</p>}><Planner key={route} focus={first}/></Suspense>:missing;break
     case 'library': content = <LibraryPage initialSubject={first} initialPaper={params.get('paper')} key={route} />; break
     case 'import': content = <ImportPage params={params} key={route} />; break
     case 'cloud': content = hosted ? <ChatImports {...cloudSync} desktop={desktop} /> : missing; break
     case 'attempt': content = attempt ? <AttemptPage attempt={attempt} key={attempt.id} /> : missing; break
     case 'print': content = attempt ? <PrintPage attempt={attempt} key={attempt.id} /> : missing; break
-    case 'results': content = <ResultsPage key={route} attemptId={first} tab={params.get('tab') ?? ''} />; break
-    case 'wrongs': content = <WrongsPage />; break
-    case 'review': content = attempt && question ? <ReviewPage attempt={attempt} question={question} chosenGrade={params.get('grading') ?? undefined} key={route} /> : missing; break
+    case 'results': content = <ResultsPage key={route} attemptId={first} tab={params.get('tab') ?? ''} chosenGrade={params.get('grading') ?? undefined}/>; break
+    case 'wrongs': content = <WrongsPage book={book} setBook={setBook}/>; break
+    case 'review': content = attempt && question ? <ReviewPage attempt={attempt} question={question} chosenGrade={params.get('grading') ?? undefined}
+      scope={params.get('scope')} queue={book.current?.attemptId===first?book.current.questions:undefined} key={route} /> : missing; break
     case 'analysis': content = <AnalysisPage />; break
     case 'batch': content = <BatchPage initialMode={params.get('mode')} key={route} />; break
     case 'protocol': content = <ProtocolPage />; break
-    case 'settings': content = <SettingsPage />; break
+    case 'settings': content = <SettingsPage appearance={appearance} />; break
     default: content = missing
   }
-  const theme = state.theme === 'dark' || state.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches
+  const theme = appearance.dark
+  const toggleTheme=()=>void apply(s=>({...s,theme:theme?'light':'dark'})).catch(e=>toast(formatError(e),true))
   const writing = page === 'attempt' && attempt && !attempt.submittedAt
+  const compact = page==='attempt' || page==='review' || page==='print'
   const visible = menu || pinned
   const dismiss = () => { cancelHover(); setMenu(false) }
   const close = () => { setPin(false);dismiss(); document.getElementById('show-sidebar')?.focus() }
   const home = inPanel ? 'panel' : 'home'
-  const mark = <><span className="brand-icon"><Loop size={21} strokeWidth={2.4}/></span><span>StudyLoop</span></>
+  const mark = <Mark/>
   return <context.Provider value={{ state, go, apply, toast, setState }}>
-    <div className={'app ' + (page==='print'?'printing ':'') + (writing?'writing ':'') + (inPanel?'panel-app':'')}>
+    <div data-page={page} className={'app mist ' + (appearance.scene?'':'plain ') + (page==='print'?'printing ':'') + (writing?'writing ':'') + (page==='review'?'reviewing ':'') + (inPanel?'panel-app':'') + (inkDemo?' trial-view':'')}>
       {!visible && <div className="nav-edge" aria-hidden="true" onPointerEnter={e=>{
         if(e.pointerType==='mouse') { cancelHover();hover.current=window.setTimeout(()=>setMenu(true),115) }
       }} onPointerLeave={cancelHover} onClick={()=>setMenu(true)}><ChevronRight size={13}/></div>}
@@ -198,7 +240,7 @@ function App() {
           {groups.map(group=><div className="nav-group" key={group.title}><p>{group.title}</p>
             {group.links.map(({path,name,icon:Icon})=><a key={path} href={'#'+path} aria-current={active===path?'page':undefined} onClick={dismiss}><Icon size={17} strokeWidth={1.8}/><span>{name}</span></a>)}
           </div>)}
-          <div className="nav-group"><p>我的科目</p>{state.subjects.filter(s=>!s.archived).map(s=><a key={s.id} href={'#library/'+s.id} onClick={dismiss}><BookOpen size={16}/><span>{s.name}</span></a>)}</div>
+          <div className="nav-group"><p>我的科目</p>{state.subjects.map((s,i)=>!s.archived&&<a key={s.id} href={'#library/'+s.id} onClick={dismiss}><Book subject={s} ordinal={i} small/><span>{s.name}</span></a>)}</div>
         </nav>
         <button className="sidebar-bottom" aria-pressed={pinned} onClick={()=>{ setPin(!pinned); setMenu(true) }}>
           {pinned?<PinOff size={17}/>:<Pin size={17}/>}<span>{pinned?'取消固定':'固定侧栏'}</span>
@@ -208,18 +250,23 @@ function App() {
       <div className="workspace">
         <header className="topbar">
           <div className="breadcrumbs">
-            <button className="icon mobile-menu" id="show-sidebar" aria-controls="navigation" aria-expanded={visible} aria-label="打开侧栏" onClick={()=>{cancelHover();setMenu(true)}}><Menu size={19}/></button>
-            <a className="wordmark" href={'#'+home} title="StudyLoop">{mark}</a>
+            <button className="icon mobile-menu" id="show-sidebar" aria-controls="navigation" aria-expanded={visible} aria-label="打开侧栏" onClick={e=>{cancelHover();setMenu(true);setFocusSidebar(e.detail===0)}}><PanelLeft size={19}/></button>
+            <a className="wordmark" href={inkDemo ? location.pathname : '#'+home} title={inkDemo?'退出试写':'StudyLoop'}>{mark}</a>
+            {inkDemo && <a className="exit-trial" href={location.pathname}>退出试写</a>}
             {inPanel && <small className="panel-version">v{panelVersion}</small>}
-            <span className="crumb-divider">/</span>
-            {writing ? <span className="crumb-label" title={attempt.snapshot.subject.name+' / '+attempt.snapshot.section.name}>{attempt.snapshot.subject.name}　/　{attempt.snapshot.section.name}</span>
-              : page==='home'?<h1 className="crumb-label">{navName}</h1>:<strong className="crumb-label">{page==='panel'?'聊天试卷':navName}</strong>}
+            {compact && attempt && <><span className="crumb-divider">/</span>
+              <span className="crumb-label" title={attempt.snapshot.subject.name+' / '+attempt.snapshot.section.name}>{attempt.snapshot.subject.name}　/　{attempt.snapshot.section.name}</span></>}
           </div>
-          {writing ? <div id="exam-controls"/> : <div className="actions">
-            <span className="today"><CalendarDays size={16}/>{today.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})}</span>
-            <button className="icon theme-switch" aria-label="切换浅色或深色模式" title="切换主题" onClick={()=>void apply(s=>({...s,theme:theme?'light':'dark'})).catch(e=>toast(formatError(e),true))}>{theme?<Sun size={19}/>:<Moon size={18}/>}</button>
-            <a className="icon" href="#settings" title="个人工作区设置" aria-label="个人工作区设置"><Settings size={18}/></a>
-          </div>}
+          {!compact&&<nav className="quick-links" aria-label="快捷导航">
+            {shortcuts.map(([path,name])=><a key={path} href={'#'+path} aria-current={active===path?'page':undefined}>{name}</a>)}
+          </nav>}
+          <div className="actions head-actions">
+            {!compact&&<button className="find-trigger" aria-label="搜索试卷" onClick={()=>setSearch(true)}><Search size={16}/><span>搜索试卷</span><kbd>{mac?'⌘ K':'Ctrl K'}</kbd></button>}
+            <Swatches palette={appearance.palette} choose={appearance.choose}/>
+            <button className="icon theme-switch" aria-label="切换浅色或深色模式" title={theme?'切换到白天模式':'切换到夜晚模式'} onClick={toggleTheme}>{theme?<Sun size={19}/>:<Moon size={18}/>}</button>
+            {!writing&&<a className="icon pref-link" href="#settings" title="个人工作区设置" aria-label="个人工作区设置"><Settings size={18}/></a>}
+            {writing&&<div id="exam-controls"/>}
+          </div>
         </header>
         <main className="main-content" id="main">
           {outdated && !writing && <p className="sync-issue">面板已有新版。请关闭旧面板，在原聊天重新打开 StudyLoop。已保存的答卷无需重交。</p>}
@@ -227,7 +274,8 @@ function App() {
           {content}
         </main>
       </div>
-      {notification && <div className={`toast ${notification.error ? 'error' : ''}`} role={notification.error ? 'alert' : 'status'}>{notification.message}<button className="icon" aria-label="关闭提示" onClick={() => setNotification(undefined)}><X size={16} /></button></div>}
+      {region}
+      {search&&<Popup label="快速查找" close={()=>setSearch(false)}><Palette close={()=>setSearch(false)} toggle={toggleTheme}/></Popup>}
     </div>
   </context.Provider>
 }
@@ -235,3 +283,4 @@ const root = createRoot(document.getElementById('root')!)
 void selectLibrary().then(() => root.render(<App />)).catch((error) => {
   root.render(<div className="boot"><h1>StudyLoop</h1><p>{inPanel?'面板连接失败。请从聊天中的原站链接打开。'+formatError(error):'暂时无法确认当前登录账号。请检查网络或重新登录后再打开。'}</p><button className="btn" onClick={() => location.reload()}>重试</button></div>)
 })
+

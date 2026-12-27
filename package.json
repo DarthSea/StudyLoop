@@ -1,21 +1,17 @@
 {
   "name": "studyloop",
-  "version": "3.0.3",
-  "description": "支持公式、手写图、分步评分和错题复习的本地优先学习工作台",
-  "license": "MIT",
-  "repository": "github:DarthSea/StudyLoop",
-  "engines": { "node": ">=22.13.0" },
+  "version": "3.0.4",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4173 --strictPort",
-    "build": "tsc --noEmit && vite build",
-    "build:hosted": "tsc --noEmit && node scripts/build-hosted.mjs hosted-dist",
+    "build": "tsc --noEmit \u0026\u0026 vite build",
+    "build:hosted": "tsc --noEmit \u0026\u0026 node scripts/build-hosted.mjs hosted-dist",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "start": "node serve.mjs",
-    "test": "npm run build:hosted && node --test tests/v3-protocol.mjs tests/hosted.mjs tests/math.mjs",
-    "test:e2e": "node --test tests/e2e.mjs",
+    "test": "npm run build:hosted \u0026\u0026 node --test tests/v3-protocol.mjs tests/material-api.mjs tests/plans.mjs",
     "test:hosted": "node --test tests/hosted.mjs",
+    "test:e2e": "node --test tests/e2e.mjs",
     "test:protocol": "node --test tests/v3-protocol.mjs",
     "test:math": "node --test tests/math.mjs"
   },
@@ -28,7 +24,8 @@
     "micromark-extension-math": "3.1.0",
     "fflate": "0.8.3",
     "lucide-react": "0.577.0",
-    "zod": "4.4.3"
+    "zod": "4.4.3",
+    "pdfjs-dist": "5.6.205"
   },
   "devDependencies": {
     "@types/react": "19.3.3",
@@ -38,5 +35,11 @@
     "vite": "8.3.0",
     "playwright-core": "1.62.1",
     "rolldown": "1.2.9"
+  },
+  "description": "AI \u534F\u540C\u5B66\u4E60\u5DE5\u4F5C\u53F0\uFF1A\u6559\u5B66\u3001\u7B54\u9898\u3001\u6279\u6539\u4E0E\u590D\u4E60",
+  "license": "MIT",
+  "repository": "github:DarthSea/StudyLoop",
+  "engines": {
+    "node": "\u003E=22.13.0"
   }
 }

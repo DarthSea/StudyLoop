@@ -33,3 +33,4 @@ WHEN EXISTS (
 BEGIN
   SELECT RAISE(ABORT, 'studyloop_scope_conflict');
 END;
+

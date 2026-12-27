@@ -112,7 +112,7 @@ progress{appearance:none;width:100%;height:7px;border:0;border-radius:8px;backgr
   height:35px;
   margin-left:5px;
   border-radius:50%;
-  background:var(--teal-bg);
+  background:var(--teal-bg) url('./reading.jpg') 77.3% 62% / 710% auto;
   box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--border);
 }
 .main-content {
@@ -159,6 +159,7 @@ progress{appearance:none;width:100%;height:7px;border:0;border-radius:8px;backgr
   color:light-dark(#123d33,#f3f9f5);
 }
 .welcome::before,.welcome::after { content:""; position:absolute; inset:0; z-index:-1 }
+.welcome::before { background:url('./reading.jpg') right 70% / 76% auto no-repeat; filter:brightness(var(--sky,1)) saturate(.78) }
 .welcome::after { background:linear-gradient(90deg,var(--haze) 30%,color-mix(in srgb,var(--haze) 90%,transparent) 39%,transparent 68%) }
 .welcome-copy { min-width:0; width:51% }
 .welcome h2 { font-size:clamp(26px,2.1vw,32px); font-weight:680; letter-spacing:0 }
@@ -360,3 +361,4 @@ input:not([type=checkbox],[type=radio],[type=file]):focus,textarea:focus,select:
   .printed-image,.graph,.question-media,figure,.part{break-inside:avoid}
   h2,h3,figcaption{break-after:avoid} .print-question{margin-top:6px}
 }
+

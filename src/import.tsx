@@ -11,19 +11,21 @@ import { chatUrl } from './model'
 type DraftQuestion = Omit<Question, 'graph'> & { graphText: string }
 const emptyQuestion = (): DraftQuestion => ({ id: id(), type: 'short', prompt: '', points: 5, options: [], difficulty: '中等', tags: [], source: '', parts: [], answer: '', rubric: '', media: [], graphText: '' })
 
-export function ImportPage({ params }: { params: URLSearchParams }) {
+type Prepared={name:string;subject:string;chapter:string;text:string;citations:Question['citations']}
+export function ImportPage({ params,prepared }: { params: URLSearchParams;prepared?:Prepared }) {
   const { state, apply, go, toast } = useApp()
   const editing = state.papers.find(p => p.id === params.get('edit'))
   const original = editing ? snapshotOf(state, editing) : undefined
-  const [tab, setTab] = useState(original || params.has('manual') ? 'manual' : 'text')
+  const [tab, setTab] = useState(original || prepared || params.has('manual') ? 'manual' : 'text')
   const [value, setValue] = useState(original ? stringify(original) : '')
-  const [title, setTitle] = useState(original?.exam.title ?? '')
-  const [subject, setSubject] = useState(original?.subject.id ?? state.chapters.find(c => c.id === state.sections.find(s => s.id === params.get('section'))?.chapterId)?.subjectId ?? '')
-  const [chapter, setChapter] = useState(original?.chapter.id ?? state.sections.find(s => s.id === params.get('section'))?.chapterId ?? '')
+  const [title, setTitle] = useState(original?.exam.title ?? (prepared?prepared.name+' · 练习':''))
+  const [subject, setSubject] = useState(original?.subject.id ?? state.subjects.find(s=>!s.archived&&s.name===prepared?.subject)?.id ?? state.chapters.find(c => c.id === state.sections.find(s => s.id === params.get('section'))?.chapterId)?.subjectId ?? '')
+  const [chapter, setChapter] = useState(original?.chapter.id ?? state.chapters.find(c=>!c.archived&&c.subjectId===subject&&c.name===prepared?.chapter)?.id ?? state.sections.find(s => s.id === params.get('section'))?.chapterId ?? '')
   const [section, setSection] = useState(original?.section.id ?? params.get('section') ?? '')
   const [kind, setKind] = useState<QuestionSet['exam']['kind']>(original?.exam.kind ?? '小节测验')
   const [minutes, setMinutes] = useState(original?.exam.minutes?.toString() ?? '')
-  const [questions, setQuestions] = useState<DraftQuestion[]>(original?.exam.questions.map(({ graph, ...q }) => ({ ...q, graphText: graph ? stringify(graph) : '' })) ?? [emptyQuestion()])
+  const [questions, setQuestions] = useState<DraftQuestion[]>(original?.exam.questions.map(({ graph, ...q }) => ({ ...q, graphText: graph ? stringify(graph) : '' })) ??
+    [prepared?{...emptyQuestion(),prompt:prepared.text,citations:prepared.citations}:emptyQuestion()])
   const [opened, setOpened] = useState(0)
   const [examId] = useState(original?.exam.id ?? id())
   const [preview, setPreview] = useState<QuestionSet[]>()
@@ -192,3 +194,4 @@ function QuestionEditor({ question: q, change, error }: { question: DraftQuestio
     </details>
   </div>
 }
+

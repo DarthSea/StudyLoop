@@ -96,3 +96,4 @@ export function summarize(rows: Row[], state: State) {
     errorTypes: [...byError].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
   }
 }
+

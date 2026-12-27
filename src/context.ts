@@ -12,3 +12,4 @@ export function useApp() {
   if (!app) throw new Error('Missing application context')
   return app
 }
+

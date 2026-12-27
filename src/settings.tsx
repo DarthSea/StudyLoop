@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
-import { ArrowDownToLine, BookOpen, Clipboard, Database, FileCode2, HardDrive, Monitor, Moon, Sun, Upload } from 'lucide-react'
+import { ArrowDownToLine, BookOpen, Clipboard, Database, FileCode2, HardDrive, Monitor, Moon, Mountain, PanelTop, Sun, Upload } from 'lucide-react'
+import { Swatches, type Appearance } from './design/Appearance'
 import { useApp } from './context'
 import { backupSchema, formatDate, formatError, gradeSchema, parseInput, questionSetSchema, submissionSchema, type Backup, type State } from './model'
 import { copy, downloadJSON, stringify } from './export'
@@ -39,7 +40,7 @@ export function ProtocolPage() {
   </>
 }
 
-export function SettingsPage() {
+export function SettingsPage({appearance}:{appearance:Appearance}) {
   const { state, apply, setState, toast } = useApp()
   const [backup, setBackup] = useState<Backup>()
   const [busy, setBusy] = useState(false)
@@ -71,13 +72,22 @@ export function SettingsPage() {
   return <>
     <div className="page-title"><div><h1>设置与备份</h1><p>管理显示主题和本地学习数据。</p></div></div>
     <section className="card flow"><div className="section-head"><h2>外观</h2><Sun size={19} className="muted" /></div>
+      <h3>配色方案</h3>
+      <Swatches full palette={appearance.palette} choose={appearance.choose}/>
+      <h3>显示模式</h3>
       <div className="mode-options three">
         {([{ key: 'light', name: '浅色模式', icon: Sun }, { key: 'dark', name: '深色模式', icon: Moon }, { key: 'system', name: '跟随系统', icon: Monitor }] as const).map(({ key, name, icon: Icon }) =>
           <label className={selectedTheme === key ? 'on' : ''} key={key}><input type="radio" name="theme" checked={selectedTheme === key} onChange={() => void changeTheme(key)} /><Icon size={18} /><strong>{name}</strong></label>)}
       </div>
+      <h3>首页背景</h3>
+      <div className="mode-options">
+        <label className={appearance.scene?'on':''}><input type="radio" name="scene" checked={appearance.scene} onChange={()=>appearance.illustrate(true)}/><Mountain size={18}/>山水插画</label>
+        <label className={!appearance.scene?'on':''}><input type="radio" name="scene" checked={!appearance.scene} onChange={()=>appearance.illustrate(false)}/><PanelTop size={18}/>纯色留白</label>
+      </div>
+      <p className="meta">配色和首页背景保存在当前浏览器中。右上角色点可更换配色，月亮和太阳可切换昼夜。</p>
     </section>
     <section className="card flow">
-      <div className="section-head"><div><h2>备份与恢复</h2><p className="meta">答卷、批改、订正、图片和主题均包含在备份中。</p></div><Database size={19} className="muted" /></div>
+      <div className="section-head"><div><h2>备份与恢复</h2><p className="meta">答卷、批改、订正、图片和深浅色模式均包含在备份中。</p></div><Database size={19} className="muted" /></div>
       <div className="actions wrap">
         <button className="btn primary" disabled={busy} onClick={() => void run(async () => {
           const snapshot = backupSchema.parse(await saveBackup())
@@ -114,3 +124,4 @@ export function SettingsPage() {
     </section>
   </>
 }
+

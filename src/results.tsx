@@ -1,12 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { ArrowLeft, ChevronRight, Clipboard, FileCheck2, FileJson, History, Pencil, RotateCcw, Upload } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Clipboard, FileCheck2, FileJson, History, Pencil, RotateCcw, Upload } from 'lucide-react'
 import { useApp } from './context'
-import { checkGrade, correctionsFor, formatDate, formatError, gradeSchema, gradeStatus, id, isAnswered, maxScore, names, now, optionsFor, parseInput, sum, type Attempt, type Correction, type Grade, type ImageRef, type Question } from './model'
+import { checkGrade, correctionsFor, formatDate, formatError, gradeSchema, gradeStatus, id, isAnswered, maxScore, names, now, optionsFor, parseInput, sum, type Attempt, type Correction, type Grade, type Question } from './model'
 import { Badge, Editor, Empty, ImageGallery, Markdown, Modal, Notice, QuestionBody, type NewImage } from './ui'
 import { copy, stringify } from './export'
 import { AnswerExport } from './attempt'
 import { ReviewStatus } from './review'
 import { partScoreable, reviewStates } from './model'
+import { InkPad } from './inkPad'
+import { InkToolbar, useInkTools } from './inkTools'
+import { useReviewDraft } from './reviewDraft'
+import { type ImageHandle } from './ui'
 
 function gradeTemplate(attempt: Attempt): Grade {
   return gradeSchema.parse({
@@ -17,14 +21,14 @@ function gradeTemplate(attempt: Attempt): Grade {
   })
 }
 
-export function ResultsPage({ attemptId, tab }: { attemptId?: string; tab: string }) {
+export function ResultsPage({ attemptId, tab, chosenGrade }: { attemptId?: string; tab: string; chosenGrade?:string }) {
   const { state, go } = useApp()
   const [subject, filterSubject] = useState('')
   const [status, filterStatus] = useState('')
   const entries = [...state.attempts].reverse().filter(a => (!subject || a.snapshot.subject.id === subject)
     && (!status || (status === 'draft' ? !a.submittedAt : status === 'waiting' ? a.submittedAt && !state.grades.some(g => g.attemptId === a.id) : state.grades.some(g => g.attemptId === a.id))))
   const current = state.attempts.find(a => a.id === attemptId)
-  if (current?.submittedAt) return <AttemptResults key={current.id} attempt={current} initial={tab} />
+  if (current?.submittedAt) return <AttemptResults key={current.id} attempt={current} initial={tab} chosenGrade={chosenGrade}/>
   return <>
     <div className="page-title"><div><h1>成绩与批改</h1><p>查看交卷记录，导入批改，追踪每次评分。</p></div></div>
     <section className="card flow">
@@ -48,10 +52,10 @@ export function ResultsPage({ attemptId, tab }: { attemptId?: string; tab: strin
   </>
 }
 
-function AttemptResults({ attempt, initial }: { attempt: Attempt; initial: string }) {
+function AttemptResults({ attempt, initial, chosenGrade }: { attempt: Attempt; initial: string; chosenGrade?:string }) {
   const { state, apply, go, toast } = useApp()
   const grades = state.grades.filter(g => g.attemptId === attempt.id)
-  const [selected, setSelected] = useState('')
+  const [selected, setSelected] = useState(chosenGrade ?? '')
   const grade = grades.find(g => g.gradingId === selected) ?? grades.at(-1)
   const [tab, setTab] = useState(initial === 'manual' ? 'results' : initial || (grade ? 'results' : 'import'))
   const [value, setValue] = useState('')
@@ -162,7 +166,60 @@ function ManualGrade({ attempt, previous, onSave, close, error, busy }: { attemp
   </Modal>
 }
 
-export function ReviewPage({ attempt, question: q, chosenGrade }: { attempt: Attempt; question: Question; chosenGrade?: string }) {
+function ReviewNavigator({attempt,question,grade,scope,queue,disabled,navigate}:{
+  attempt:Attempt;question:Question;grade:Grade;scope:string|null;queue?:string[];disabled:boolean;navigate:(path:string)=>void
+}){
+  const all=attempt.snapshot.exam.questions
+  const scores=new Map(grade.results.map(r=>[r.questionId,r.score]))
+  const wrong=all.filter(q=>(scores.get(q.id) ?? q.points)<q.points)
+  const matches=queue ? wrong.filter(q=>queue.includes(q.id)) : []
+  const mode=scope==='matches' && matches.includes(question) ? 'matches'
+    : (scope==='wrong' || scope==='matches') && wrong.includes(question) ? 'wrong' : 'all'
+  const range=(key:string)=>key==='matches'?matches:key==='wrong'?wrong:all
+  const list=range(mode)
+  const index=list.indexOf(question)
+  function open(q:Question|undefined,nextMode=mode){
+    if(!q || disabled || (q===question && nextMode===mode))return
+    // Pin the selected grading version, even when a new one arrives mid-review.
+    navigate('review/'+attempt.id+'/'+q.id+'?grading='+grade.gradingId+'&scope='+nextMode)
+  }
+  function changeScope(key:string){
+    const next=range(key)
+    open(next.includes(question)?question:next.find(q=>all.indexOf(q)>all.indexOf(question)) ?? next[0],key)
+  }
+  useEffect(()=>{
+    const onKey=(e:KeyboardEvent)=>{
+      if(disabled || e.defaultPrevented || e.repeat || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.isComposing || e.keyCode===229 ||
+        document.querySelector('dialog[open]') || (e.target as Element)?.closest?.('input,textarea,select,[contenteditable],[role=textbox]'))return
+      if(e.key!=='ArrowLeft' && e.key!=='ArrowRight')return
+      e.preventDefault()
+      open(list[index+(e.key==='ArrowLeft'?-1:1)])
+    }
+    window.addEventListener('keydown',onKey)
+    return ()=>window.removeEventListener('keydown',onKey)
+  })
+  return <nav className="review-turns" aria-label="批改切题">
+    <div className="review-range">
+      <select aria-label="浏览范围" value={mode} disabled={disabled} onChange={e=>changeScope(e.target.value)}>
+        <option value="all">整卷 · {all.length} 题</option>
+        <option value="wrong" disabled={!wrong.length}>仅错题 · {wrong.length} 题</option>
+        {!!matches.length && (mode==='matches' || matches.length<wrong.length) && <option value="matches">筛选结果 · {matches.length} 题</option>}
+      </select>
+      <select aria-label="跳转题号" value={question.id} disabled={disabled} onChange={e=>open(list.find(q=>q.id===e.target.value))}>
+        {list.map(q=><option key={q.id} value={q.id}>第 {all.indexOf(q)+1} 题 · {scores.get(q.id)}/{q.points} 分</option>)}
+      </select>
+    </div>
+    <div className="review-steps">
+      <button className="btn small" title="上一题（←）" disabled={disabled || index<=0} onClick={()=>open(list[index-1])}><ChevronLeft size={16}/>上一题</button>
+      <span aria-label="当前进度">{index+1} / {list.length}</span>
+      <button className="btn small primary" title="下一题（→）" disabled={disabled || index>=list.length-1} onClick={()=>open(list[index+1])}>下一题<ChevronRight size={16}/></button>
+    </div>
+  </nav>
+}
+
+export function ReviewPage({ attempt, question: q, chosenGrade, scope, queue }: {
+  attempt: Attempt; question: Question; chosenGrade?: string; scope:string|null; queue?:string[]
+}) {
   const { state, apply, go, toast } = useApp()
   const allGrades = state.grades.filter(g => g.attemptId === attempt.id)
   const latest = allGrades.find(g => g.gradingId === chosenGrade) ?? allGrades.at(-1)
@@ -170,35 +227,43 @@ export function ReviewPage({ attempt, question: q, chosenGrade }: { attempt: Att
   const answer = attempt.answers[q.id]
   const revisions = correctionsFor(state, attempt.id, q.id)
   const previous = revisions.at(-1)
-  const [text, setText] = useState(previous?.text ?? '')
-  const [reflection, setReflection] = useState(previous?.reflection ?? '')
-  const [images, setImages] = useState<ImageRef[]>(previous?.images ?? [])
-  const [draft, setDraftImages] = useState<Map<string, string>>(new Map())
-  const [status, setStatus] = useState<Correction['state']>(previous?.state ?? '已订正')
-  const [remindAt, setRemind] = useState(previous?.remindAt ?? '')
-  const [busy, setBusy] = useState(false)
-  const [failure, setFailure] = useState('')
-  const [saved, setSaved] = useState(false)
-  if (!result) return <Empty title="请先批改此答卷" />
-  const currentResult = result
-  async function save(e: FormEvent) {
-    e.preventDefault()
-    if (busy) return
-    setBusy(true)
-    setFailure('')
+  const tools=useInkTools()
+  const local=useReviewDraft(attempt.id,q.id,previous)
+  const [busy,setBusy]=useState(false)
+  const [uploading,setUploading]=useState(0)
+  const [failure,setFailure]=useState('')
+  const [folded,setFolded]=useState(false)
+  const receiver=useRef<ImageHandle>(null)
+  const writing=useRef<HTMLDivElement>(null)
+  const extras=useRef<HTMLDivElement>(null)
+  const pending=busy || uploading>0
+  if (!result || !latest) return <Empty title="请先批改此答卷" />
+  if(!local.entry)return local.failure
+    ? <div className="flow"><Notice kind="error" message={local.failure}/><button className="btn" onClick={local.retry}>重试读取</button></div>
+    : <p className="meta">正在恢复订正草稿…</p>
+  const {text,reflection,status,images,draft,ink,remindAt}=local.entry
+  const number=attempt.snapshot.exam.questions.indexOf(q)+1
+  async function navigate(path:string){
+    if(pending)return
+    setBusy(true);setFailure('')
+    try { await local.flush();go(path) }
+    catch (error){setFailure(formatError(error))}
+    finally {setBusy(false)}
+  }
+  async function save(){
+    if(pending)return
+    setBusy(true);setFailure('')
     try {
-      await apply(draft => ({ ...draft, corrections: [...draft.corrections, { id: id(), attemptId: attempt.id, questionId: q.id,
-        text, reflection, images, state: status, createdAt: now(), remindAt: remindAt || undefined }] }),
-      images.flatMap(img => { const url = draft.get(img.id); return url ? [{ id: img.id, dataUrl: url }] : [] }))
-      setSaved(true)
-      setDraftImages(new Map())
+      await local.commit()
       toast('已保存订正版本。')
-    } catch (error) { setFailure(formatError(error)) }
-    finally { setBusy(false) }
+    } catch(error){setFailure(formatError(error))}
+    finally {setBusy(false)}
   }
   async function retry() {
     setBusy(true)
+    setFailure('')
     try {
+      await local.flush()
       const root = attempt.retryOf ?? attempt.examId
       const attemptId = id()
       const next = await apply(draft => {
@@ -212,49 +277,103 @@ export function ReviewPage({ attempt, question: q, chosenGrade }: { attempt: Att
     } catch (e) { setFailure(formatError(e)) }
     finally { setBusy(false) }
   }
-  return <>
-    <div className="page-title"><div><button className="text-button back" onClick={() => go('wrongs')}><ArrowLeft size={16} />返回错题本</button><h1>错题订正</h1><p>{attempt.snapshot.subject.name} / {attempt.snapshot.exam.title} · 第 {attempt.snapshot.exam.questions.indexOf(q) + 1} 题</p></div>
-      <div className="actions"><button className="btn" onClick={() => go('results/' + attempt.id)}>返回评分明细</button><button className="btn primary" disabled={busy} onClick={() => void retry()}><RotateCcw size={16} />重新练习</button></div></div>
-    <div className="split review-layout">
-      <section className="card flow">
-        <div className="section-head"><h2>原题与原答案</h2><Badge tone={result.score === q.points ? 'teal' : 'rose'}>{result.score}/{q.points} 分</Badge></div>
-        <QuestionBody q={q} />
-        {optionsFor(q).map(o => <div className="inline-md" key={o.id}><Badge tone={answer?.selected.includes(o.id) ? 'teal' : ''}>{o.id}</Badge><Markdown text={o.text} /></div>)}
-        <div className="answer-read"><strong>原始答案</strong><Markdown text={answer?.selected.length ? answer.selected.join('、') : answer?.text || (isAnswered(answer) ? '见小问或手写图片。' : '未作答。')} />
-          {!!answer?.images.length && <ImageGallery images={answer.images} />}
+  return <section className="review-desk" aria-label="批改与订正">
+    <div className="review-heading">
+      <div className="review-heading-info">
+        <button className="text-button back" disabled={pending} onClick={()=>void navigate('wrongs')}><ArrowLeft size={15}/>返回错题本</button>
+        <h1>批改与订正</h1>
+        <span className="meta" title={attempt.snapshot.exam.title}>{attempt.snapshot.subject.name} / {attempt.snapshot.chapter.name} / {attempt.snapshot.exam.title} · {formatDate(attempt.submittedAt!)}</span>
+      </div>
+      <div className="actions">
+        <button className="btn small" disabled={pending} onClick={()=>void navigate('results/'+attempt.id+'?grading='+latest.gradingId)}>返回评分明细</button>
+        <button className="btn small" disabled={pending} onClick={()=>void retry()}><RotateCcw size={15}/>重新练习</button>
+      </div>
+    </div>
+    <ReviewNavigator attempt={attempt} question={q} grade={latest} scope={scope} queue={queue} disabled={pending} navigate={navigate}/>
+    <div className={'exam-spread review-spread'+(folded?' folded':'')}>
+      <section className="exam-pane question-pane">
+        <header>
+          <div><strong>第 {number} 题</strong><span>{names[q.type]} · {latest.gradedBy}</span></div>
+          <button className="text-button fold" aria-expanded={!folded} aria-controls="review-material" onClick={()=>setFolded(!folded)}>{folded?'展开材料':'收起材料'}</button>
+          <Badge tone={result.score===q.points?'teal':'rose'}>{result.score} / {q.points} 分</Badge>
+        </header>
+        <div id="review-material" className="pane-scroll review-material" role="region" aria-label="原题、我的答案与批改解析" tabIndex={0}>
+          <section className="review-block">
+            <h2>原题</h2>
+            <QuestionBody q={q}/>
+            {optionsFor(q).map(o=><div className="inline-md" key={o.id}><Badge tone={answer?.selected.includes(o.id)?'teal':''}>{o.id}</Badge><Markdown text={o.text}/></div>)}
+          </section>
+          {(!q.parts.length || answer?.text || !!answer?.images.length) && <section className="review-block">
+            <h2>我的答案</h2>
+            <Markdown text={answer?.selected.length ? answer.selected.join('、') : answer?.text || (isAnswered(answer)?'见手写图片。':'未作答。')}/>
+            {!!answer?.images.length && <ImageGallery images={answer.images}/>}
+          </section>}
+          {q.parts.map(p=>{
+            const feedback=result.parts.find(item=>item.id===p.id)
+            const part=answer?.parts[p.id]
+            return <section className="review-block" key={p.id}>
+              <div className="section-head"><h2>小问 {p.id}</h2><Badge tone={feedback?.score===p.points?'teal':'rose'}>{feedback?.score ?? 0} / {p.points} 分</Badge></div>
+              <Markdown text={p.prompt}/>
+              <div className="review-answer"><h3>我的答案</h3>
+                <Markdown text={part?.text || (part?.images.length?'见手写图片。':answer?.images.length?'见整题手写图片。':'未作答。')}/>
+                {!!part?.images.length && <ImageGallery images={part.images}/>}
+              </div>
+              {feedback?.feedback && <div><h3>小问评语</h3><Markdown text={feedback.feedback}/></div>}
+              {p.answer && <div><h3>参考答案</h3><Markdown text={p.answer}/></div>}
+            </section>
+          })}
+          <section className="review-block analysis-block">
+            <h2>批改解析</h2>
+            <div className="badges">{[...new Set([...result.errorTypes,...result.weakTags])].map(t=><Badge key={t} tone="amber">{t}</Badge>)}</div>
+            {(result.correctAnswer || q.answer) && <div><h3>正确答案</h3><Markdown text={result.correctAnswer || q.answer}/></div>}
+            {result.explanation && <div><h3>参考解析</h3><Markdown text={result.explanation}/></div>}
+            {result.deductions && <div><h3>扣分原因</h3><Markdown text={result.deductions}/></div>}
+            {!result.explanation && !result.deductions && !result.correctAnswer && !q.answer && <p className="meta">{q.parts.length?'请查看各小问的评分与评语。':'本次批改仅提供评分。'}</p>}
+          </section>
         </div>
-        {q.parts.map(p => <div className="part flow" key={p.id}><strong>小问 {p.id} · {p.points} 分</strong><Markdown text={p.prompt} />
-          <Markdown text={answer?.parts[p.id]?.text || (answer?.parts[p.id]?.images.length ? '见小问图片。' : '未填写文字答案。')} />
-          {!!answer?.parts[p.id]?.images.length && <ImageGallery images={answer.parts[p.id].images} />}</div>)}
       </section>
-      <section className="card flow">
-        <div className="section-head"><h2>批改与订正</h2><Badge tone="teal">{latest?.gradedBy}</Badge></div>
-        <div className="badges">{[...new Set([...currentResult.errorTypes, ...currentResult.weakTags])].map(t => <Badge key={t} tone="amber">{t}</Badge>)}</div>
-        {(currentResult.correctAnswer || q.answer) && <div><h3>正确答案</h3><Markdown text={currentResult.correctAnswer || q.answer} /></div>}
-        {currentResult.explanation && <div><h3>参考解析</h3><Markdown text={currentResult.explanation} /></div>}
-        {currentResult.deductions && <div><h3>扣分原因</h3><Markdown text={currentResult.deductions} /></div>}
-        {q.parts.map(p => {
-          const feedback = currentResult.parts.find(item => item.id === p.id)
-          return <div className="part" key={p.id}><strong>小问 {p.id} · {feedback?.score ?? 0}/{p.points} 分</strong><Markdown text={feedback?.feedback || '暂无小问评语。'} />
-            {p.answer && <Markdown text={'**参考答案**　' + p.answer} />}</div>
-        })}
-        <form className="flow correction-form" onSubmit={save}>
-          <Editor label="我的订正过程" value={text} change={v => { setText(v); setSaved(false) }} />
-          <ImageGallery label="订正图片" images={images} draft={draft} add={(files: NewImage[]) => {
-            setDraftImages(data => new Map([...data, ...files.map(img => [img.id, img.dataUrl] as const)]))
-            setImages(list => [...list, ...files.map(({ dataUrl: _dataUrl, ...ref }) => ref)]); setSaved(false)
-          }} change={v => { setImages(v); setSaved(false) }} />
-          <Editor label="心得与错误总结" value={reflection} change={v => { setReflection(v); setSaved(false) }} />
-          <div className="fields two"><label className="field">订正状态<select aria-label="订正状态" value={status} onChange={e => { setStatus(e.target.value as Correction['state']); setSaved(false) }}>{reviewStates.map(s => <option key={s}>{s}</option>)}</select></label>
-            <label className="field">下次复习日期<input type="date" value={remindAt} onChange={e => { setRemind(e.target.value); setSaved(false) }} /></label></div>
-          <Notice message={failure} kind="error" />
-          <div className="actions"><button className="btn primary" disabled={busy || saved}>保存订正</button>{saved && <Badge tone="teal">已保存</Badge>}</div>
-        </form>
-        {!!revisions.length && <details className="part"><summary>订正历史 · {revisions.length} 个版本</summary>
-          {[...revisions].reverse().map(c => <div className="history-item" key={c.id}><div className="toolbar"><strong>{formatDate(c.createdAt)}</strong><Badge>{c.state}</Badge></div>
-            <Markdown text={c.text} /><Markdown text={c.reflection} />{c.remindAt && <p className="meta">计划复习 {c.remindAt}</p>}{!!c.images.length && <ImageGallery images={c.images} />}</div>)}
-        </details>}
+      <section className="exam-pane answer-pane">
+        <header className="review-pen-bar">
+          <strong>手写订正</strong>
+          <div className="ink-bar"><InkToolbar tools={tools}/></div>
+        </header>
+        <div ref={writing} className="pane-scroll review-writing" role="region" aria-label="我的订正" tabIndex={0} inert={busy}
+          onPaste={e=>{
+            if(e.defaultPrevented || !e.clipboardData.files.length)return
+            e.preventDefault()
+            void receiver.current?.ingest([...e.clipboardData.files])
+          }}>
+          <InkPad tools={tools} label="订正" draftKey={local.key} value={ink} compact={false} onBusy={local.onBusy}
+            onSave={sheet=>local.change({ink:sheet})}/>
+          <div ref={extras} className="review-extras flow">
+            <Editor label="我的订正过程" value={text} change={text=>local.change({text})} draftKey={local.key+'/text'} onBusy={local.onBusy}
+              help="也可以打字补充订正过程，或粘贴截图。" onFiles={files=>void receiver.current?.ingest(files)}/>
+            <ImageGallery label="订正图片" receiver={receiver} images={images} draft={draft} onBusy={delta=>setUploading(n=>Math.max(0,n+delta))} add={(files: NewImage[])=>{
+              const next=new Map([...draft,...files.map(img=>[img.id,img.dataUrl] as const)])
+              return local.change({draft:next,images:[...images,...files.map(({dataUrl:_dataUrl,...ref})=>ref)]})
+            }} change={images=>void local.change({images})}/>
+            <Editor label="心得与错误总结" value={reflection} change={reflection=>local.change({reflection})} draftKey={local.key+'/reflection'} onBusy={local.onBusy}/>
+            <div className="fields two">
+              <label className="field">订正状态<select aria-label="订正状态" value={status} onChange={e=>void local.change({status:e.target.value as Correction['state']})}>{reviewStates.map(s=><option key={s}>{s}</option>)}</select></label>
+              <label className="field">下次复习日期<input type="date" value={remindAt} onChange={e=>void local.change({remindAt:e.target.value})}/></label>
+            </div>
+            {!!revisions.length && <details className="review-history"><summary>订正历史 · {revisions.length} 个版本</summary>
+              {[...revisions].reverse().map(c=><div className="history-item" key={c.id}><div className="toolbar"><strong>{formatDate(c.createdAt)}</strong><Badge>{c.state}</Badge></div>
+                <Markdown text={c.text}/><Markdown text={c.reflection}/>{c.remindAt && <p className="meta">计划复习 {c.remindAt}</p>}{!!c.images.length && <ImageGallery images={c.images}/>}</div>)}
+            </details>}
+          </div>
+        </div>
+        {(local.failure || failure) && <div className="review-save-error"><Notice message={local.failure || failure} kind="error"/>
+          {local.failure && <button className="text-button" onClick={()=>{setFailure('');local.retry()}}>重试保存草稿</button>}
+        </div>}
+        <div className="review-save">
+          <button className="text-button" onClick={()=>writing.current?.scrollTo({top:0})}>手写</button>
+          <button className="text-button" onClick={()=>extras.current?.scrollIntoView({block:'start'})}>文字与图片</button>
+          <small className="meta" role="status">{local.message}</small>
+          <button className="btn primary small" disabled={pending || local.saved} onClick={()=>void save()}>保存订正</button>
+        </div>
       </section>
     </div>
-  </>
+  </section>
 }
+

@@ -1,0 +1,36 @@
+@scope (.learning) {
+  .planner .u014-head>.icon{margin-left:auto;margin-right:15px}
+  .plan-item[data-picked=true]{background:var(--soft);box-shadow:8px 0 var(--soft),-8px 0 var(--soft)}
+  .plan-item .task-info{overflow-wrap:anywhere}
+  .plan-item .task-main{gap:4px}
+  .plan-item .task-main .icon{margin:0}
+  .lab .plan-item .detail,.lab .plan-item .detail .text-link,.lab .chat-panel .guide,.lab .btn,.lab .field{font-size:14px}
+  .lab .guide{color:var(--muted);margin-top:6px}
+  .lab .request{font-size:14px;word-break:break-word;user-select:text}
+  .lab .chat-panel .bot-message{display:grid;gap:6px}
+  .lab .chat-panel .bot-message p{margin:0}
+  .lab .text-link{overflow-wrap:anywhere;text-align:left}
+  .lab .overdue{color:var(--amber-text);margin-bottom:8px}
+  .lab .task-bottom>.btn{justify-content:center;min-width:88px}
+  .lab .plan-item .u014-in{margin:0}
+  .lab .plan-item .u014-t{word-break:break-word}
+  .lab .u014-in:checked~.u014-t::after{display:none}
+  .lab .u014-in:checked~.u014-t{text-decoration:line-through}
+  .lab .plan-item .u014-tag{font-size:12px}
+  .lab .seg{flex-wrap:wrap}
+  .lab .chat-panel .hint-title{overflow-wrap:anywhere}
+  .lab .u431-c button{padding:0}
+  .lab .task-info small{display:block}
+  @media(max-width:610px){
+    .lab .planner .seg{width:100%;gap:1px;justify-content:space-between}
+    .lab .planner .seg button{font-size:12px;padding:7px 5px}
+    .lab .planner .u014-sub{width:166px}
+    .lab .task-bottom{flex-wrap:wrap;align-items:flex-start}
+    .lab .task-bottom .task-info{flex:1 1 calc(100% - 40px)}
+    .lab .task-bottom>.btn{position:static;margin-left:auto;font-size:13px}
+    .lab .task-bottom .detail+.detail{padding-right:0;gap:5px 12px;margin-top:3px}
+    .lab .plan-item .detail,.lab .plan-item .detail .text-link{font-size:13px}
+    .lab .plan-item .u014-tag{white-space:nowrap}
+    .lab .plan-item .u014-t{font-size:14px}
+  }
+}
