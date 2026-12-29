@@ -1,0 +1,5 @@
+[
+  "GRAPH THEORY\nGraph paths\nA path connects two vertices.\nEach step follows one edge.\nThe length counts the edges.\nPractice\nDraw a path with four edges.\nHow many vertices does it visit?",
+  "离散数学\n广度优先遍历\n从起点出发，先访问相邻顶点。\n用队列保存还没有处理的顶点。\n每个顶点只入队一次。\n思考题\n从甲点出发，先访问乙点和丙点。\n接下来应该先处理哪个顶点？",
+  "DATA STRUCTURES\nStack and queue\nA stack removes the newest item.\nA queue removes the oldest item.\nThe order changes the result.\nPractice\nInsert red, blue and green in order.\nWhich item leaves the queue first?"
+]

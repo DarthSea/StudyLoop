@@ -11,6 +11,8 @@ export const inkDemo = demo === '1' || choiceDemo || reviewDemo
 export const onSite = import.meta.env?.MODE === 'hosted' && !inkDemo
 export const connected = onSite || inPanel
 export const uploadLimit = 620_000
+// The opt-in one-image submit has a tighter cap on the entire JSON action.
+export const singleSubmitLimit = 600_000
 export const submissionLimit = 1_650_000
 export const sourceMatch = z.enum(['current', 'other', 'unknown'])
 export type SourceMatch = z.output<typeof sourceMatch>
@@ -19,7 +21,7 @@ export const recordSchema = attemptSchema.omit({ delivery: true, chatSource: tru
 })
 export const receiptSchema = z.object({
   attemptId: key, gradingId: key, sourceMatch,
-  source: sourceSchema, grade: storedGradeSchema.optional(),
+  source: sourceSchema, grade: storedGradeSchema.optional(), uploadedImageId:key.optional(),
 })
 export const reviewRecord = receiptSchema.extend({ attempt: recordSchema })
 const cursor = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)
@@ -27,7 +29,8 @@ const entry = z.object({ sequence: cursor, attemptId: key })
 export const feedSchema = z.object({ submissions: z.array(entry), grades: z.array(entry) })
 export const reviewAction = z.discriminatedUnion('action', [
   z.object({ action: z.literal('upload'), attemptId: key, imageId: key, dataUrl: imageUrl.max(uploadLimit) }).strict(),
-  z.object({ action: z.literal('submit'), attempt: recordSchema, gradingId: key }).strict(),
+  z.object({ action: z.literal('submit'), attempt: recordSchema, gradingId: key,
+    image:z.object({imageId:key,dataUrl:imageUrl.max(uploadLimit)}).strict().optional() }).strict(),
   z.object({ action: z.literal('status'), attemptId: key }).strict(),
   z.object({ action: z.literal('read'), attemptId: key }).strict(),
   z.object({ action: z.literal('image'), attemptId: key, imageId: key }).strict(),

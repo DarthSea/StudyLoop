@@ -72,7 +72,7 @@ async function makeSubject(page, name) {
   await click(page, '新建科目')
   await page.getByLabel('名称', { exact:true }).fill(name)
   await click(page, '保存')
-  await page.getByRole('button', { name, exact:true }).waitFor()
+  await page.locator('button.folder').and(page.getByRole('button', { name, exact:true })).waitFor()
 }
 async function install(page, text, file) {
   await nav(page, 'import')
@@ -101,26 +101,16 @@ test('StudyLoop 浏览器验收：导题、答卷、批改、订正、跨科目�
   const browser = await chromium.launch({ headless:true, executablePath:await executablePath(), downloadsPath:resolve(artifacts,'raw-downloads'), timeout:20000 })
   t.after(() => browser.close())
   const opts = { viewport:{ width:1440, height:1000 }, acceptDownloads:true, permissions:['clipboard-read','clipboard-write'] }
-  let context = await browser.newContext(opts)
-  let page = await context.newPage()
-  let intercept = false
+  const context = await browser.newContext(opts)
+  const page = await context.newPage()
+  const intercept = !process.env.STUDYLOOP_TEST_ORIGIN
   const events = []
   const capture = p => p.on('pageerror', error => events.push(error.message))
   capture(page)
-  try {
-    await page.goto(testUrl, { timeout:3500 })
-    await page.getByRole('heading', { name:'学习仪表盘' }).waitFor({ timeout:3500 })
-  } catch (error) {
-    if (process.env.STUDYLOOP_TEST_ORIGIN) throw error
-    await context.close()
-    context = await browser.newContext(opts)
-    intercept = true
-    await wire(context, intercept)
-    page = await context.newPage()
-    capture(page)
-    await page.goto(testUrl)
-    await page.getByRole('heading', { name:'学习仪表盘' }).waitFor()
-  }
+  // Default to the build under test, never an unrelated loopback server.
+  await wire(context, intercept)
+  await page.goto(testUrl)
+  await page.getByRole('heading', { name:'学习仪表盘' }).waitFor()
   dataUrl = await page.evaluate(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 220
@@ -141,7 +131,7 @@ test('StudyLoop 浏览器验收：导题、答卷、批改、订正、跨科目�
     await page.setViewportSize({ width:390, height:844 })
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     await click(page, '打开侧栏')
-    await page.getByRole('navigation', { name:'主要导航' }).getByRole('link', { name:'科目与试卷' }).click()
+    await page.getByRole('navigation', { name:'主要导航' }).getByRole('link', { name:'题库', exact:true }).click()
     await page.getByRole('heading', { name:'科目与试卷', exact:true }).waitFor()
     await page.setViewportSize({ width:1440, height:1000 })
   })
@@ -169,7 +159,7 @@ test('StudyLoop 浏览器验收：导题、答卷、批改、订正、跨科目�
   await t.test('选择与快捷键、主观题公式预览、图片上传及刷新恢复', async () => {
     await page.locator('.choice').nth(0).click()
     await page.keyboard.press('b')
-    await page.waitForFunction(() => document.querySelectorAll('.choice')[1]?.getAttribute('aria-pressed') === 'true')
+    await page.waitForFunction(() => document.querySelectorAll('.choice')[1]?.getAttribute('aria-checked') === 'true')
     await click(page, '标记待检查')
     await click(page, '下一题')
     await page.getByLabel('我的答案', { exact:true }).fill('依据二项式系数，$[x^2](1+x)^4=\\binom{4}{2}=6$。')
@@ -193,7 +183,7 @@ test('StudyLoop 浏览器验收：导题、答卷、批改、订正、跨科目�
     assert.ok((await page.getByLabel('我的答案', { exact:true }).inputValue()).includes('binom'))
     assert.ok((await page.getByAltText('calculation.png', { exact:true }).getAttribute('style')).includes('90'))
     await page.getByRole('button', { name:/第 1 题，标记待检查/ }).click()
-    assert.equal(await page.locator('.choice').nth(1).getAttribute('aria-pressed'), 'true')
+    assert.equal(await page.locator('.choice').nth(1).getAttribute('aria-checked'), 'true')
   })
   await t.test('交卷并检查 JSON、Markdown、ZIP、PDF 与剪贴板', async () => {
     await submit(page)
@@ -246,7 +236,8 @@ test('StudyLoop 浏览器验收：导题、答卷、批改、订正、跨科目�
     await click(page, '确认保存批改')
     await page.getByText('23 / 35 分', { exact:false }).first().waitFor()
     await nav(page, 'wrongs')
-    assert.equal(await page.locator('.paper-row').count(), 2)
+    await page.locator('.book-sitting[data-attempt="'+attemptId+'"] .book-trigger[aria-expanded=true]').waitFor()
+    assert.equal(await page.locator('.book-question').count(), 2)
     const proof = page.locator('.paper-row').filter({ hasText:'第 3 题' })
     await proof.getByRole('button', { name:'查看订正' }).click()
     assert.ok(await page.getByText('度数和为偶数。', { exact:true }).count())

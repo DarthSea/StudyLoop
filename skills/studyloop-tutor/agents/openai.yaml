@@ -1,0 +1,4 @@
+interface:
+  display_name: "StudyLoop 学习导师"
+  short_description: "根据资料和学习进度讲解出题，在原聊天批改并安排错题复习"
+  default_prompt: "用 $studyloop-tutor 按我指定的讲义和进度继续辅导，先问我一道诊断题。"

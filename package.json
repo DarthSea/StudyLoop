@@ -1,6 +1,6 @@
 {
   "name": "studyloop",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "start": "node serve.mjs",
     "test": "npm run build:hosted && node --test tests/v3-protocol.mjs tests/material-api.mjs tests/plans.mjs tests/records.mjs tests/hints.mjs",
+    "test:v32": "npm run build:hosted && node --test --test-concurrency=2 tests/v3-protocol.mjs tests/material-api.mjs tests/plans.mjs tests/records.mjs tests/hints.mjs tests/atlas-api.mjs tests/atlas-learning.mjs tests/chat-learning.mjs tests/ink-input.mjs tests/ink.mjs tests/scan-web.mjs tests/source-references.mjs tests/review-delivery.mjs tests/review-single.mjs",
     "test:hosted": "node --test tests/hosted.mjs",
     "test:e2e": "node --test tests/e2e.mjs",
     "test:protocol": "node --test tests/v3-protocol.mjs",

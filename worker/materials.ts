@@ -2,7 +2,7 @@ import {z} from 'zod'
 import type {Environment} from './studyloop'
 import {RequestError} from './review'
 import {
-  fields,uploadIndex,material,draft,draftInput,position,maxFile,maxIndex,maxFiles,quota,indexQuota,validFile,fileType,digest,
+  fields,uploadIndex,material,scanKey,scanMethod,draft,draftInput,position,maxFile,maxIndex,maxFiles,quota,indexQuota,validFile,fileType,digest,
   locationOf,reference,type Material,type Citation,type Metadata,
 } from '../src/learning/material'
 
@@ -12,12 +12,12 @@ export interface PrivateFiles {
   get(key:string):Promise<{size:number;arrayBuffer():Promise<ArrayBuffer>}|null>
   delete(key:string):Promise<void>
 }
-type Row={id:string;meta:string;revision:number;object_key:string;digest:string;bytes:number;index_bytes:number;segments:number;created_at:string;status:Material['status']}
-type Part={position:number;body:string}
+type Row={id:string;meta:string;source_snapshot:string|null;revision:number;object_key:string;digest:string;bytes:number;index_bytes:number;segments:number;created_at:string;status:Material['status']}
+type Part={position:number;body:string;review_method:string|null}
 type DraftRow={details:string;created_at:string;meta:string}
 const missing=()=>new RequestError('这份资料不存在或已移除。',404)
 const busy=()=>new RequestError('原件存储暂不可用，请稍后重试。',503)
-const metaOf=(r:Row)=>material.parse({...JSON.parse(r.meta),id:r.id,revision:r.revision,count:r.segments,status:r.status,bytes:r.bytes,digest:r.digest,createdAt:r.created_at,indexBytes:r.index_bytes})
+const metaOf=(r:Row)=>material.parse({...JSON.parse(r.meta),...(r.source_snapshot?{webSource:JSON.parse(r.source_snapshot)}:{}),id:r.id,revision:r.revision,count:r.segments,status:r.status,bytes:r.bytes,digest:r.digest,createdAt:r.created_at,indexBytes:r.index_bytes})
 const draftOf=(r:DraftRow)=>{
   const meta=fields.parse(JSON.parse(r.meta)),d=draftInput.parse(JSON.parse(r.details))
   return draft.parse({...d,createdAt:r.created_at,name:meta.title,location:locationOf(meta,d.page)})
@@ -32,9 +32,17 @@ async function row(db:DB,user:string,id:string,ready=true){
   return r
 }
 async function part(db:DB,user:string,id:string,n:number){
-  const r=await db.prepare('SELECT position,body FROM studyloop_material_parts WHERE owner_id=? AND material_id=? AND position=?').bind(user,id,n).first<Part>()
+  const r=await db.prepare('SELECT position,body,review_method FROM studyloop_material_parts WHERE owner_id=? AND material_id=? AND position=?').bind(user,id,n).first<Part>()
   if(!r)throw new RequestError('未找到该页或段落。',404)
   return r
+}
+// Derive a page-bound proof on demand. Opening a pre-upgrade scan never changes D1.
+// The random per-object storage key stays private and is not returned by any file API.
+async function reviewKeyFor(user:string,r:Row,position:number){
+  const enc=new TextEncoder()
+  const key=await crypto.subtle.importKey('raw',enc.encode(r.object_key),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+  const signature=await crypto.subtle.sign('HMAC',key,enc.encode(JSON.stringify([user,r.id,position,r.digest])))
+  return Array.from(new Uint8Array(signature,0,16),v=>v.toString(16).padStart(2,'0')).join('')
 }
 async function original(env:Environment,r:Row){
   const object=await storage(env).get(r.object_key)
@@ -70,6 +78,12 @@ async function envelope(request:Request){
   const {meta,parts}=uploadIndex.parse(index),kind=fileType(meta.filename)
   if(!kind||kind.format!==meta.format||kind.mime!==meta.mime||!validFile(meta.filename,data)||(kind.format==='图片'&&parts.length!==1))
     throw new RequestError('文件内容与扩展名或资料类型不一致。')
+  if(meta.format==='图片'&&parts.some(p=>p!==''))throw new RequestError('图片不能附带未经核验的文字层。')
+  if(meta.webSource){
+    if(meta.webSource.textPages!==undefined)
+      throw new RequestError('来源冲突或包含不可写入的索引状态。')
+    meta.webSource.textPages=parts.filter(p=>p.trim()).length
+  }
   return {meta,parts,data,length}
 }
 function searchKey(m:Metadata){
@@ -82,13 +96,17 @@ async function discard(env:Environment,user:string,r:Row){
 }
 export async function upload(request:Request,env:Environment,user:string){
   const bucket=storage(env),db=env.DB,{meta,parts,data,length}=await envelope(request)
+  if(env.verifyScanPdf&&meta.format==='PDF'&&!await env.verifyScanPdf(data,parts.length,parts))
+    throw new RequestError('PDF 的实际页数或文字层与提交的索引不符。')
   const id=crypto.randomUUID(),key='studyloop/materials/'+crypto.randomUUID(),hash=await digest(data)
+  // V25 parses the original JSON strictly. Keep new source metadata separate for rollback.
+  const {webSource,...legacyMeta}=meta
   const now=new Date().toISOString()
   // Reserve capacity atomically to cover concurrent requests. Only ready files can be read.
-  const r=await db.prepare("INSERT INTO studyloop_materials (owner_id,id,object_key,digest,meta,search_key,bytes,index_bytes,segments,status,created_at) "+
-    "SELECT ?,?,?,?,?,?,?,?,?,'uploading',? FROM (SELECT COUNT(*) AS n,COALESCE(SUM(bytes),0) AS s,COALESCE(SUM(index_bytes),0) AS i FROM studyloop_materials WHERE owner_id=?) WHERE n<? AND s+?<=? AND i+?<=? "+
+  const r=await db.prepare("INSERT INTO studyloop_materials (owner_id,id,object_key,digest,meta,source_snapshot,search_key,bytes,index_bytes,segments,status,created_at) "+
+    "SELECT ?,?,?,?,?,?,?,?,?,?,'uploading',? FROM (SELECT COUNT(*) AS n,COALESCE(SUM(bytes),0) AS s,COALESCE(SUM(index_bytes),0) AS i FROM studyloop_materials WHERE owner_id=?) WHERE n<? AND s+?<=? AND i+?<=? "+
     "ON CONFLICT(owner_id,digest) DO NOTHING RETURNING *")
-    .bind(user,id,key,hash,JSON.stringify(meta),searchKey(meta),data.byteLength,length,parts.length,now,user,maxFiles,data.byteLength,quota,length,indexQuota).first<Row>()
+    .bind(user,id,key,hash,JSON.stringify(legacyMeta),webSource?JSON.stringify(webSource):null,searchKey(meta),data.byteLength,length,parts.length,now,user,maxFiles,data.byteLength,quota,length,indexQuota).first<Row>()
   if(!r){
     const prior=await db.prepare('SELECT id,status FROM studyloop_materials WHERE owner_id=? AND digest=?').bind(user,hash).first<Row>()
     if(prior)throw new RequestError(prior.status==='ready'?'已存有相同原件，请在资料库查找。':'相同原件正在处理，请刷新资料库。',409)
@@ -96,7 +114,7 @@ export async function upload(request:Request,env:Environment,user:string){
   }
   try{
     if(!await bucket.put(key,data))throw busy()
-    await db.prepare('INSERT INTO studyloop_material_parts(owner_id,material_id,position,body) SELECT ?,?,CAST(key AS INTEGER)+1,value FROM json_each(?)')
+    await db.prepare("INSERT INTO studyloop_material_parts(owner_id,material_id,position,body) SELECT ?,?,CAST(key AS INTEGER)+1,value FROM json_each(?)")
       .bind(user,id,JSON.stringify(parts)).all()
     const saved=await db.prepare("UPDATE studyloop_materials SET status='ready' WHERE owner_id=? AND id=? AND status='uploading' "+
       "AND segments=(SELECT COUNT(*) FROM studyloop_material_parts WHERE owner_id=? AND material_id=?) RETURNING *").bind(user,id,user,id).first<Row>()
@@ -139,16 +157,53 @@ export async function materialsApi(env:Environment,user:string,raw:unknown){
   }
   if(action==='page'){
     const req=idOnly.extend({position}).parse(data)
-    await row(db,user,req.id)
+    const r=await row(db,user,req.id),m=metaOf(r)
     const p=await part(db,user,req.id,req.position)
-    return {position:p.position,text:p.body}
+    const canReview=req.position<=m.count&&(m.format==='PDF'||m.format==='图片')&&!p.body&&!p.review_method
+    return {position:p.position,text:p.body,reviewed:p.review_method??undefined,reviewKey:canReview?await reviewKeyFor(user,r,req.position):undefined}
+  }
+  if(action==='confirmScan'){
+    const {id,position:n,revision,reviewKey,method,text}=editKey.extend({
+      position,reviewKey:scanKey,method:scanMethod,confirmed:z.literal(true),
+      text:z.string().trim().min(1).max(40000).refine(v=>!v.includes('\0')&&!/[\u200b\ufeff]/.test(v))
+    }).strict().parse(data)
+    const r=await row(db,user,id),m=metaOf(r)
+    if(revision!==r.revision)throw outdated()
+    if(!['PDF','图片'].includes(m.format)||n>r.segments)throw new RequestError('该资料或页码不支持扫描校对。')
+    const p=await part(db,user,id,n)
+    if(p.body||p.review_method||reviewKey!==await reviewKeyFor(user,r,n))throw outdated()
+    const bytes=new Uint8Array(await original(env,r))
+    if(env.verifyScanPdf&&m.format==='PDF'&&!await env.verifyScanPdf(bytes,r.segments,n))
+      throw new RequestError('原件页码或文字层与当前页面不一致，请重新打开原件。')
+    const cost=new TextEncoder().encode(JSON.stringify(text)).length+64
+    if(r.index_bytes+cost>maxIndex)throw new RequestError('本资料的文字索引空间不足。',413)
+    // A unique receipt ties the parent update to this successful write only.
+    // D1 executes the entire batch as one transaction, including the quota check.
+    const receipt=crypto.randomUUID()
+    const snapshot=m.webSource?JSON.stringify({...m.webSource,textPages:(m.webSource.textPages??0)+1}):null
+    const write=db.prepare("UPDATE studyloop_material_parts SET body=?,review_method=?,review_receipt=? "+
+      "WHERE owner_id=? AND material_id=? AND position=? AND body='' AND review_method IS NULL AND review_receipt IS NULL "+
+      "AND EXISTS(SELECT 1 FROM studyloop_materials WHERE owner_id=? AND id=? AND status='ready' AND revision=? AND digest=?) "+
+      "AND (SELECT coalesce(sum(index_bytes),0) FROM studyloop_materials WHERE owner_id=?)+?<=?")
+      .bind(text,method,receipt,user,id,n,user,id,revision,r.digest,user,cost,indexQuota)
+    const advance=db.prepare("UPDATE studyloop_materials SET revision=revision+1,index_bytes=index_bytes+?,source_snapshot=? "+
+      "WHERE owner_id=? AND id=? AND revision=? AND status='ready' AND EXISTS("+
+      "SELECT 1 FROM studyloop_material_parts WHERE owner_id=? AND material_id=? AND position=? AND review_receipt=?) RETURNING *")
+      .bind(cost,snapshot,user,id,revision,user,id,n,receipt)
+    const [,updated]=await db.batch<Row>([write,advance])
+    const saved=updated.results[0]
+    if(!saved){
+      if((await row(db,user,id)).revision!==revision)throw outdated()
+      throw new RequestError('文字索引空间不足，请先导出并整理资料。',413)
+    }
+    return {file:metaOf(saved),page:{position:n,text,reviewed:method}}
   }
   if(action==='index'){
     const req=editKey.parse(data),r=await row(db,user,req.id)
     if(r.revision!==req.revision)throw outdated()
-    const parts=await db.prepare('SELECT position,body AS text FROM studyloop_material_parts WHERE owner_id=? AND material_id=? ORDER BY position').bind(user,r.id).all()
-    if(parts.results.length!==r.segments)throw outdated()
-    return {parts:parts.results}
+    const parts=await db.prepare('SELECT position,body AS text,review_method FROM studyloop_material_parts WHERE owner_id=? AND material_id=? ORDER BY position').bind(user,r.id).all<{position:number;text:string;review_method:string|null}>()
+    if(parts.results.length!==r.segments||(await row(db,user,r.id)).revision!==req.revision)throw outdated()
+    return {parts:parts.results.map(({position,text,review_method})=>({position,text,reviewed:review_method??undefined}))}
   }
   if(action==='edit'){
     const {id,revision,changes}=editKey.extend({changes:fields.pick({title:true,subject:true,kind:true,year:true,chapter:true})}).parse(data)
@@ -220,7 +275,7 @@ export async function materialTool(env:Environment,user:string,name:string,args:
   if(includeImage&&(m.format!=='图片'||r.bytes>1024*1024))throw new RequestError('仅能按需读取 1 MB 以内的单张原图。其他资料请在站内查看或手动摘录。')
   const data={caution,location:locationOf(m,n),count:m.count,url:site+'/#materials/'+id+'/'+n,
     text:chars.slice(offset,end).join(''),nextOffset:chars.length>end?end:null,
-    note:!p.body?'此位置没有文字层，未执行 OCR。未读到原图时不要推断内容。':undefined,
+    note:p.review_method?'此页正文由用户核对后录入，引用前可对照原件。':!p.body?'此位置没有文字层，也没有确认过的转录。未读到原图时不要推断内容。':undefined,
     citationOptions:[reference(m,n,'原题'),reference(m,n,'AI 改编')]}
   const content:Record<string,string>[]=[{type:'text',text:JSON.stringify(data)}]
   if(includeImage){
@@ -231,7 +286,7 @@ export async function materialTool(env:Environment,user:string,name:string,args:
   }
   return {structuredContent:data,content}
 }
-export async function verifyCitations(db:DB,user:string,refs:Citation[]){
+export async function verifyCitations(db:DB,user:string,refs:Omit<Citation,'type'>[]){
   const ids=[...new Set(refs.map(r=>r.id))]
   const rows=await db.prepare("SELECT * FROM studyloop_materials WHERE owner_id=? AND status='ready' AND id IN (SELECT value FROM json_each(?))")
     .bind(user,JSON.stringify(ids)).all<Row>()

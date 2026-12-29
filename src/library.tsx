@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Archive, Pencil, Play, Plus, Trash2, Upload } from 'lucide-react'
+import { Archive, Pencil, Play, Plus, Trash2, Upload, Network } from 'lucide-react'
 import { useApp } from './context'
 import { archivedPaper, formatError, id, maxScore, now, snapshotOf, type Paper, type Scope, type State } from './model'
 import { Badge, Modal, Notice } from './ui'
 import { downloadJSON } from './export'
-import { connected, inPanel } from './reviewProtocol'
+import { connected, inPanel, onSite } from './reviewProtocol'
 import { PaperTools } from './design/PaperTools'
 import {Edition,bindingTone} from './studio/Volumes'
 import {CatalogIntro,readPhase,Score,useReadings} from './studio/Progress'
@@ -74,7 +74,9 @@ export function LibraryPage({ initialSubject = '', initialPaper }: { initialSubj
   },[subjectId,chapterId,sectionId,subject,chapter,section,state.subjects])
   return <>
     <CatalogIntro catalog={catalog} tools={
-      <div className="actions"><button className="btn" onClick={() => setEdit({ level: 'subjects', action: 'change' })}><Plus size={17} />新建科目</button>
+      <div className="actions">
+      {onSite&&<button className="btn" onClick={()=>go(archived?'atlas':['atlas',...selection.map(s=>s.id)].join('/'))}><Network size={17}/>知识图谱</button>}
+      <button className="btn" onClick={() => setEdit({ level: 'subjects', action: 'change' })}><Plus size={17} />新建科目</button>
       <button className="btn primary" onClick={() => go(`import${section ? '?section=' + section.id : ''}`)}><Upload size={16} />导入试卷</button></div>}/>
     <div className="split library-layout">
       <CourseTree subjects={subjects} selection={selection} select={select} archived={archived} toggle={setArchived}

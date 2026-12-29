@@ -4,7 +4,7 @@
 
 ## 准备自己的环境
 
-1. 在支持 Worker 和 MCP 的托管环境中使用自己的项目。将独立数据库绑定到 `DB`，按文件名顺序应用 drizzle/ 下的 0000—0004 SQL 迁移。为资料库绑定独立私有 R2 兼容对象存储 `BUCKET`；不要公开对象或用公共 bucket。
+1. 在支持 Worker 和 MCP 的托管环境中使用自己的项目。将独立数据库绑定到 `DB`，按 drizzle/meta/_journal.json 中的顺序应用所有公开 SQL 迁移（0000—0004、0006—0008；0005 为未发布的专属授权迁移）。为资料库绑定独立私有 R2 兼容对象存储 `BUCKET`；不要公开对象或用公共 bucket。
 2. 使用 ChatGPT Sites 时，将 [hosting.example.json](../.openai/hosting.example.json) 复制为 `.openai/hosting.json`，用自己项目的 ID 替换占位符。真实配置已加入 Git 忽略清单。
 3. 运行 `npm ci` 和 `npm run build:hosted`。生成的 Worker 入口为 `hosted-dist/server/index.js`。需要约定目录 `dist` 的发布工具可在干净的发布工作区执行 `node scripts/build-hosted.mjs dist`。发布时保留托管清单和数据库迁移。
 4. 将站点设为仅允许预期用户访问，并在支持的客户端连接自己部署的 MCP 服务。确认未登录访问会被拒绝，再使用个人资料。参考 [OpenAI 插件扩展文档](https://developers.openai.com/plugins/build/extensions)。
@@ -43,3 +43,7 @@
 3. 打开站点的资料库（/#materials），选科目、章节、年份和资料类型后上传 PDF、DOCX 或图片。可以翻页、检索、下载、导出和删除；当前每份最多 10 MB，原件总量 128 MB，非云厂商计费额度。
 4. 在支持 MCP 的聊天中选择自己连接的 StudyLoop，请 AI 使用 search_studyloop_materials 和 read_studyloop_material 按需查阅，再用 import_question_set 保存带引用的题目。首次安装后验证工具是否可见；若宿主暂不支持，可复制网页的资料摘录与来源到学习聊天。
 5. 不需要买模型 API 来使用本地版。云端版也不包含独立的收费模型；由用户使用已连接的 AI 对话工具完成教学和出题。离线静态版不会访问别人的云端资料库。
+
+## 知识图谱与学习同步
+
+应用 0006–0008 后，按 [图谱使用说明](KNOWLEDGE_ATLAS.md) 设置独立权限。数据库适配器应提供原子 batch 支持。未登录请求必须被可信认证入口拒绝。Windows OCR 通过用户下载单页包本地识别，再导回确认文字，无需接入独立付费模型。

@@ -90,6 +90,9 @@ body{min-width:0}
 .review-bar.graded strong{display:flex;align-items:center;gap:8px;color:var(--teal-text)}
 .review-bar .grow{min-width:min(100%,215px);overflow-wrap:anywhere}
 .review-bar .meta{margin:4px 0 0}
+.review-bar progress{margin-inline-start:12px;width:min(148px,35%);height:6px;border:none;border-radius:4px;overflow:hidden;vertical-align:middle;accent-color:var(--primary);background:var(--soft)}
+.review-bar progress::-webkit-progress-bar{background:var(--soft)}
+.review-bar progress::-webkit-progress-value{background:var(--primary);border-radius:4px}
 .review-bar + .export-strip{margin-top:-12px}
 .export-details{font-size:.875rem;color:var(--muted);min-width:0}
 .export-details summary{cursor:pointer;width:fit-content;padding-block:4px}

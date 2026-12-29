@@ -1,4 +1,5 @@
 import {z} from 'zod'
+import {localReference,referenceSource,webInputIssue} from './webSource'
 export const categories=['讲义','教材','试卷','笔记'] as const
 export const quota=128*1024*1024,maxFile=10*1024*1024,maxParts=400,maxIndex=1_400_000,maxFiles=250
 export const indexQuota=24*1024*1024
@@ -9,12 +10,19 @@ export const mode=z.enum(['原题','AI 改编'])
 export const position=z.number().int().min(1).max(maxParts)
 export const citation=z.object({id:z.uuid(),title,format,position,type:mode}).strict()
 export type Citation=z.infer<typeof citation>
+const indexState={textPages:z.number().int().min(0).max(maxParts).optional()}
 export const fields=z.object({
+  webSource:z.union([referenceSource.extend(indexState),localReference.extend(indexState)]).optional(),
   title,kind:z.enum(categories),subject:title,chapter:title.or(z.literal('')),year:z.string().regex(/^\d{4}$/).or(z.literal('')),
   filename:fileName,format,mime:z.enum(['application/pdf','application/vnd.openxmlformats-officedocument.wordprocessingml.document','image/png','image/jpeg','image/webp']),
 }).strict()
 export const segment=z.string().max(40000).refine(v=>!v.includes('\0'))
-export const uploadIndex=z.object({meta:fields,parts:z.array(segment).min(1).max(maxParts)}).strict()
+export const uploadIndex=z.object({meta:fields,parts:z.array(segment).min(1).max(maxParts)}).strict().superRefine(({meta},ctx)=>{
+  const ref=meta.webSource
+  if(!ref||!('url' in ref))return
+  const issue=webInputIssue(ref)
+  if(issue)ctx.addIssue({code:'custom',message:issue,path:['meta','webSource']})
+})
 export const material=fields.extend({
   revision:z.number().int().positive(),
   id:z.uuid(),count:position,bytes:z.number().int().positive(),createdAt:z.iso.datetime(),status:z.enum(['ready','uploading','deleting']),
@@ -23,13 +31,17 @@ export const material=fields.extend({
 export const draftInput=z.object({id:z.uuid(),file:z.uuid(),page:position,type:mode,text:z.string().trim().min(1).max(5000),excerpt:z.string().trim().max(1800)}).strict()
 export const draft=draftInput.extend({createdAt:z.iso.datetime(),name:title,location:z.string()})
 export const materialList=z.object({files:z.array(material),drafts:z.array(draft),available:z.boolean()})
-export const indexedPage=z.object({position,text:segment})
+export const scanMethod=z.enum(['zh-Hans-CN','en-US','manual'])
+export type ScanMethod=z.infer<typeof scanMethod>
+export const scanKey=z.string().regex(/^[a-f0-9]{32}$/)
+export const indexedPage=z.object({position,text:segment,reviewed:scanMethod.optional()})
+export const readingPage=indexedPage.extend({reviewKey:scanKey.optional()})
 export const searchResult=z.object({id:z.uuid(),position,match:z.string()})
 export type Material=z.infer<typeof material>
 export type Metadata=z.infer<typeof fields>
 export type Draft=z.infer<typeof draft>
 export type DraftInput=z.infer<typeof draftInput>
-export type PageInfo={number:number;count:number;text:string;error?:string}
+export type PageInfo={number:number;count:number;text:string;error?:string;reviewKey?:string;reviewed?:ScanMethod}
 export function fileType(name:string){
   const ext=name.toLowerCase().split('.').pop()
   switch(ext){

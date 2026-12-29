@@ -1,0 +1,30 @@
+.room .lab .lab-dialog.wide.scan-dialog{width:min(1090px,calc(100vw - 40px))}
+@scope (.learning) {
+.scan-entry,.scan-layout strong,.scan-actions .ux{display:flex;align-items:center;gap:9px}
+.scan-entry{margin:0 20px 12px;padding:9px 13px;border-radius:10px;color:var(--primary);background:var(--select);font-size:13px;flex-wrap:wrap}
+.scan-entry .text-link{margin-left:auto;font-size:13px}
+.scan-layout{grid-template-columns:1.08fr 1fr;gap:26px}
+.scan-layout strong{font-size:15px;overflow-wrap:anywhere;line-height:1.5}
+.scan-layout strong svg{flex:none;color:var(--primary)}
+.scan-paper{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.scan-paper .text-link{font-size:13px;white-space:nowrap}
+.scan-paper>div:not(.magnified) img{width:auto;max-width:100%;max-height:calc(60dvh - 32px);object-fit:contain}
+.scan-paper>div.magnified{display:block}
+.scan-paper>div.magnified img{width:165%;max-width:none}
+.scan-paper>div{display:flex;align-items:flex-start;justify-content:center;background:var(--soft);padding:14px;border-radius:13px;border:1px solid var(--border);max-height:60dvh;overflow:auto;scrollbar-width:thin}
+.scan-paper img{display:block;background:white;box-shadow:0 3px 16px var(--ux-shadow);width:100%;height:auto}
+.scan-actions{justify-content:space-between;gap:10px;background:var(--soft);padding:11px 13px;border-radius:12px}
+.scan-actions .ux{gap:19px}
+.scan-actions small{flex-basis:100%;color:var(--muted)}
+.scan-actions .text-link{display:inline-flex;align-items:center;gap:7px;font-size:13px}
+.lab .scan-edit:has(.scan-actions input[type=file]) .field textarea{height:clamp(145px,24dvh,245px)}
+.scan-actions .u433-row{font-size:14px;gap:8px}
+.scan-actions .u433-rd{width:20px;height:20px}
+.scan-actions .u433-row:focus-within{outline:2px solid var(--primary);outline-offset:3px;border-radius:4px}
+.scan-edit{gap:15px}
+.scan-edit .pill{font-size:12px;background:var(--select);color:var(--primary);padding:5px 10px;border-radius:20px}
+.lab .scan-edit .field textarea{resize:vertical;font-size:15px;line-height:1.75;height:clamp(210px,36dvh,360px);padding:13px 15px}
+.scan-edit small,.scan-paper small{font-size:12.5px;line-height:1.65}
+.scan-edit .scan-note{color:var(--muted)}
+@media(max-width:800px){.scan-layout{grid-template-columns:1fr}.scan-paper>div{max-height:40dvh}}
+}

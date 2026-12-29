@@ -36,6 +36,27 @@
       "when": 1798329720000,
       "tag": "0004_studyloop_handoffs",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798410653825,
+      "tag": "0006_studyloop_scan_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798451110000,
+      "tag": "0007_studyloop_atlas",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798513010000,
+      "tag": "0008_studyloop_atlas_learning",
+      "breakpoints": true
     }
   ]
 }

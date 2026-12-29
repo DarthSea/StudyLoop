@@ -35,10 +35,18 @@ export const changes=(await Promise.all(JSON.parse(await readFile(new URL('../dr
 export function database(name=':memory:', initialize=true) {
   const store=new DatabaseSync(name)
   if(initialize) store.exec(baseline+'\n'+migration+'\n'+changes)
-  const env={DB:{prepare: sql=>({bind:(...params)=>({
-    first: async()=>store.prepare(sql).get(...params)??null,
-    all: async()=>({results:store.prepare(sql).all(...params)}),
-  })})}}
+  const env={DB:{
+    prepare:sql=>({bind:(...params)=>({
+      first:async()=>store.prepare(sql).get(...params)??null,
+      all:async()=>({results:store.prepare(sql).all(...params)}),
+      runBatch:()=>({results:store.prepare(sql).all(...params)}),
+    })}),
+    async batch(statements){
+      store.exec('BEGIN IMMEDIATE')
+      try{const rows=statements.map(s=>s.runBatch());store.exec('COMMIT');return rows}
+      catch(error){store.exec('ROLLBACK');throw error}
+    }
+  }}
   return {store,env, close:()=>store.close()}
 }
 export async function rpc(db,method,params={},owner=user,sessionId=session,modern=true) {
@@ -53,10 +61,10 @@ export const call=(db,name,args,owner=user,sessionId=session)=>rpc(db,'tools/cal
 export const saveSet=(db,set=data,sessionId=session)=>call(db,'import_question_set',{questionSet:set},user,sessionId)
 export const accountFor=owner=>createHash('sha256').update('studyloop-v1:'+owner).digest('hex')
 export const workspace=(db,request,owner=user,sessionId=session)=>call(db,'studyloop_workspace',{account:accountFor(owner),request},owner,sessionId)
-export async function chrome(){
+export async function chrome({headless=true}={}){
   for(const path of [process.env.STUDYLOOP_CHROME,'C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/usr/bin/chromium','/usr/bin/google-chrome'].filter(Boolean)){
     try{await access(path)}catch{continue}
-    return chromium.launch({headless:true,executablePath:path,downloadsPath:resolve('.test-results/downloads'),timeout:18000})
+    return chromium.launch({headless,executablePath:path,downloadsPath:resolve('.test-results/downloads'),timeout:18000})
   }
   throw Error('Chromium missing')
 }

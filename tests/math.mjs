@@ -30,6 +30,7 @@ test('切题后保留多行公式、未完成的输入和原答卷路径', {time
   await material.locator('.katex .mtable').waitFor()
   assert.match(await material.innerText(), /请依表计算/)
   assert.equal(await material.locator('.katex-error').count(), 0)
+  await click(page, '键盘')
   const field = page.getByLabel('小问 a 答案', {exact:true})
   await field.fill('2 + 3 = 5')
   await click(page, '下一题')

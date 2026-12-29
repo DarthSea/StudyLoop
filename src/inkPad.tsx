@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointer } from 'react'
 import { Plus } from 'lucide-react'
 import { id, inkSchema, type Ink } from './model'
-import { drawSegment, lineHeight, maxHeight, paint, paperWidth, touches, type Stroke } from './ink'
+import { drawSegment, eraserRadius, lineHeight, maxHeight, paint, paperWidth, touches, type Stroke } from './ink'
 import type { InkTools } from './inkTools'
 
 type Props = {
@@ -22,6 +22,8 @@ export function InkPad(props:Props) {
   const [height,setHeight]=useState(doc.current.height)
   const [empty,setEmpty]=useState(!doc.current.strokes.length)
   const canvas=useRef<HTMLCanvasElement>(null)
+  const eraserPointer=useRef<HTMLSpanElement>(null)
+  const penPointer=useRef<HTMLSpanElement>(null)
   const visible=useRef(false)
   const gesture=useRef<Gesture|null>(null)
   const undo=useRef<Ink[]>([]), redo=useRef<Ink[]>([])
@@ -133,7 +135,7 @@ export function InkPad(props:Props) {
       if(ctx) drawSegment(ctx,s,Math.max(0,p.length-6),p.length===3)
       g.changed=true
     } else {
-      const r=Math.max(7,11*sc)
+      const r=eraserRadius(sc)
       const keep=doc.current.strokes.filter(s=>{
         if(touches(s,x,y,r))return false
         if(last && d>r) for(let k=r;k<d;k+=r) {
@@ -146,6 +148,33 @@ export function InkPad(props:Props) {
         g.changed=true;redraw()
       }
     }
+  }
+  function hidePointers() {
+    if(eraserPointer.current)eraserPointer.current.hidden=true
+    if(penPointer.current)penPointer.current.hidden=true
+  }
+  function showPointer(e:ReactPointer<HTMLCanvasElement>) {
+    const rect=e.currentTarget.getBoundingClientRect()
+    const x=e.clientX-rect.left,y=e.clientY-rect.top
+    const {pen,finger}=latest.current.tools
+    const g=gesture.current
+    if(pen.tool==='hand' || !rect.width || x<0 || y<0 || x>rect.width || y>rect.height ||
+      (e.pointerType==='touch' && (!finger || !e.isPrimary || !e.buttons))) {
+      hidePointers();return
+    }
+    const erasing=pen.tool==='eraser' || !!(e.buttons & 34) || (g?.id===e.pointerId && !g.stroke && g.scrollY===undefined)
+    const marker=erasing ? eraserPointer.current : penPointer.current
+    const other=erasing ? penPointer.current : eraserPointer.current
+    if(other)other.hidden=true
+    if(!marker)return
+    if(erasing) {
+      const scale=paperWidth/rect.width
+      const size=2*eraserRadius(scale)/scale
+      marker.style.width=marker.style.height=size+'px'
+    }
+    marker.style.left=x+'px'
+    marker.style.top=y+'px'
+    marker.hidden=false
   }
   function down(e:ReactPointer<HTMLCanvasElement>) {
     if(gesture.current || expired(Date.now()) || ![0,2,5].includes(e.button))return
@@ -160,9 +189,10 @@ export function InkPad(props:Props) {
     gesture.current=g
     if(pen.tool==='hand'){g.scrollY=e.clientY;return}
     if(pen.tool==='pen' && e.button===0 && !(e.buttons&32))g.stroke={color:pen.color,size:pen.size,points:[]}
-    history();sample(e.nativeEvent,g)
+    showPointer(e);history();sample(e.nativeEvent,g)
   }
   function move(e:ReactPointer<HTMLCanvasElement>){
+    showPointer(e)
     const g=gesture.current
     if(!g || e.pointerId!==g.id)return
     if(g.scrollY!==undefined) {
@@ -176,9 +206,12 @@ export function InkPad(props:Props) {
   }
   function up(e:ReactPointer<HTMLCanvasElement>){
     const g=gesture.current
-    if(g?.id!==e.pointerId)return
-    if(e.type==='pointerup' && g.scrollY===undefined)sample(e.nativeEvent,g)
-    finish()
+    if(g?.id===e.pointerId) {
+      if(e.type==='pointerup' && g.scrollY===undefined)sample(e.nativeEvent,g)
+      finish()
+    }
+    if(e.pointerType==='touch' || e.type==='pointercancel')hidePointers()
+    else showPointer(e)
   }
 
   useLayoutEffect(()=>{
@@ -226,6 +259,7 @@ export function InkPad(props:Props) {
     latest.current.tools.blur(draftKey)
     sync()
   },[value?.imageId,value?.height])
+  useLayoutEffect(()=>{hidePointers()},[tools.pen.tool,tools.finger])
   // Set this before contact. Pointer-down is too late to prevent native panning.
   const touchAction=tools.finger && tools.pen.tool!=='hand' ? 'none' : 'pan-y pinch-zoom'
   return <div className="ink-pad">
@@ -234,8 +268,22 @@ export function InkPad(props:Props) {
         aria-label={label+'手写区'} onPointerDown={down} onPointerMove={move} onPointerUp={up} onLostPointerCapture={up}
         onPointerCancel={up} onContextMenu={e=>e.preventDefault()} onFocus={history}
         style={{touchAction}}
-        onPointerEnter={e=>{e.currentTarget.style.touchAction=e.pointerType==='pen'?'none':touchAction}}
-        onPointerLeave={e=>{e.currentTarget.style.touchAction=touchAction}}/>
+        onPointerEnter={e=>{e.currentTarget.style.touchAction=e.pointerType==='pen'?'none':touchAction;showPointer(e)}}
+        onPointerLeave={e=>{e.currentTarget.style.touchAction=touchAction;hidePointers()}}/>
+      <span ref={penPointer} className="ink-pen-pointer" hidden aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <path d="M3 21L5 14L16.5 2.5Q17.5 1.5 19 3L21 5Q22.5 6.5 21.5 7.5L10 19Z" fill="#212638" stroke="white" strokeWidth="2.2" strokeLinejoin="round"/>
+          <path d="M3 21L5 14L16.5 2.5Q17.5 1.5 19 3L21 5Q22.5 6.5 21.5 7.5L10 19Z" stroke="#212638" strokeWidth="1" strokeLinejoin="round"/>
+          <path d="M5 14L10 19M14 5L19 10" stroke="white" strokeWidth="1.3" strokeLinecap="round"/>
+        </svg>
+      </span>
+      <span ref={eraserPointer} className="ink-eraser-pointer" hidden aria-hidden="true">
+        <svg className="ink-eraser-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none">
+          <path d="M5 16L13.5 3.5Q15 2 16.5 3.5L22 9Q23 10 22 11.5L13 21H9Z" fill="#f0d7ef" stroke="white" strokeWidth="3" strokeLinejoin="round"/>
+          <path d="M5 16L13.5 3.5Q15 2 16.5 3.5L22 9Q23 10 22 11.5L13 21H9Z" stroke="#303044" strokeWidth="1.6" strokeLinejoin="round"/>
+          <path d="M9.5 10L17.5 17" stroke="#303044" strokeWidth="1.6"/>
+        </svg>
+      </span>
       {empty && <span className="ink-placeholder">{props.scratch?'在这里演算':'在这里落笔'}</span>}
     </div>
     {props.scratch && <button type="button" className="scratch-clear" title="清空本题草稿，可撤销" disabled={empty}

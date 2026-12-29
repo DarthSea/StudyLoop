@@ -1,4 +1,6 @@
-import {LayoutGrid,List} from 'lucide-react'
+import {Sources,SourceLine} from './Sources'
+import type {SourceSite} from './webSource'
+import {LayoutGrid,List,BookOpen} from 'lucide-react'
 import {useMorph} from '../studio/useMorph'
 import './collection.css'
 import {useEffect,useState,useRef} from 'react'
@@ -14,8 +16,9 @@ import './materials.css'
 import {Storage} from './Storage'
 import {Upload} from './Upload'
 import {Reader} from './Reader'
+import {ScanPage,clearScanDrafts} from './ScanPage'
 import {Citation} from './Citation'
-type Mode='upload'|'edit'|'remove'|'drafts'|'cite'|'chat'|null
+type Mode='sources'|'upload'|'edit'|'remove'|'drafts'|'cite'|'chat'|null
 type Hit=z.infer<typeof searchResult>
 function Icon({doc}:{doc:Material}){
   const t=doc.format,Glyph=t==='图片'?Image:t==='PDF'?FileText:FileType2
@@ -28,9 +31,11 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
   const [query,search]=useState(''),[kind,category]=useState(''),[subject,choose]=useState(''),[year,chooseYear]=useState('')
   const [selected,select]=useState(focus??''),[page,go]=useState(Number.isInteger(position)&&position>0?position:1)
   const [info,setInfo]=useState<PageInfo|null>(null),[hits,find]=useState<Hit[]>([]),[pending,wait]=useState(false)
+  const [site,setSite]=useState<SourceSite>()
   const [mode,open]=useState<Mode>(null),[zoom,expand]=useState(false),[packing,pack]=useState('')
   const [remove,target]=useState<Material>(),[discard,confirm]=useState<Draft>(),[creating,create]=useState<Draft>()
   const detail=useRef<HTMLElement>(null)
+  const surface=useRef<HTMLDivElement>(null)
   const shelf=useRef<HTMLDivElement>(null)
   const {list,switchView}=useMorph(shelf)
   const [reading,read]=useState(!!focus)
@@ -57,11 +62,11 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
   const match=(id:string)=>hits.find(h=>h.id===id)
   const files=readyFiles
   const filtered=files.filter(m=>(!format||m.format===format)&&(!kind||m.kind===kind)&&(!subject||m.subject===subject)&&(!year||m.year===year)&&
-    (!term||match(m.id)||term.split(/\s+/).every(word=>[m.title,m.filename,m.subject,m.kind,m.year,m.chapter,m.format].join(' ').toLowerCase().includes(word))))
+    (!term||match(m.id)||term.split(/\s+/).every(word=>[m.title,m.filename,m.subject,m.kind,m.year,m.chapter,m.format,m.webSource?.name].join(' ').toLowerCase().includes(word))))
   const current=filtered.find(f=>f.id===selected)??(focus===selected&&!files.some(f=>f.id===focus)?undefined:filtered[0])
   const pageNo=current?.id===selected&&page<=current.count?page:match(current?.id??'')?.position??1
   function reset(){chooseFormat('');search('');choose('');chooseYear('');category('');find([])}
-  const close=()=>{if(!working){open(null);target(undefined);confirm(undefined)}}
+  const close=()=>{if(!working){open(null);target(undefined);confirm(undefined);setSite(undefined)}}
   function locate(id:string,n=1,scroll=true){
     if(!files.some(f=>f.id===id)){notify('找不到原件，可能已移除。',true);return}
     enterReader();select(id);go(n);expand(false)
@@ -119,6 +124,7 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
       const key=remove?{id:remove.id,revision:remove.revision}:{id:discard!.id}
       await service('materials',remove?'remove':'discard',key,z.object({deleted:z.boolean()}))
       if(remove){
+        clearScanDrafts(remove)
         update(all.filter(f=>f.id!==remove.id));setDrafts(drafts.filter(d=>d.file!==remove.id));reset();select('');go(1);expand(false);read(false)
         notify('云端原件和关联索引已删除。')
       }else{setDrafts(drafts.filter(d=>d.id!==discard!.id));notify('草稿已删除。')}
@@ -134,6 +140,7 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
     <ImportPage params={new URLSearchParams()} prepared={{name:from.title,subject:from.subject,chapter:from.chapter,text:creating.text,citations:[reference(from,creating.page,creating.type)]}}/></div>
   return <div className="learning"><div className="lab">
     <Hero title="云端资料库" tag="私人资料 · 仅自己可见" summary={loading?'正在读取资料目录…':failed?'暂时无法读取目录。':files.length?'共 '+files.length+' 份资料，覆盖 '+subjects.length+' 门科目。可检索正文，按页或段落引用。':'保存讲义、试卷与笔记，从原文开始练习。'}>
+      <button className="btn" onClick={()=>open('sources')}><BookOpen size={16}/>资料来源</button>
         <button className="btn primary" disabled={loading||!!failed||!available||!!packing} onClick={()=>open('upload')}><UploadCloud size={18}/>上传资料</button>
     </Hero>
     {(failed||!loading&&!available||other.length>0||!!focus&&focus===selected&&!current&&!loading)&&<div className="card material-error stack">
@@ -172,7 +179,7 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
             </span>
             <span className="u308-tx"><b>{m.title}</b><small>{[m.subject,m.kind,m.year].filter(Boolean).join(' · ')}</small>{match(m.id)&&<small className="snippet">{pageName(m,match(m.id)!.position)} · {match(m.id)?.match}</small>}</span>
             {reading?<span className="file-ext">{m.format}</span>:<span className="file-foot">
-              <span>{m.chapter||m.kind}</span><span>{m.count} {m.format==='Word'?'段':m.format==='图片'?'张':'页'}</span>
+              <span>{m.webSource?.name||m.chapter||m.kind}</span><span>{m.count} {m.format==='Word'?'段':m.format==='图片'?'张':'页'}</span>
               <span>预览<ChevronRight size={14}/></span></span>}
           </button>)}</div>
           {!loading&&!failed&&!filtered.length&&<div className="empty"><BookOpenText size={30}/><p>{files.length?'没有找到匹配的资料。':'还没有资料。'}</p>
@@ -188,6 +195,7 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
             <button className="icon" aria-label="编辑资料信息" title="编辑资料信息" disabled={!!packing} onClick={()=>open('edit')}><PenLine size={17}/></button>
             <button className="icon danger" aria-label="删除资料" title="删除资料" disabled={!!packing||!available} onClick={()=>{target(current);open('remove')}}><Trash2 size={17}/></button></div>
         </div>
+        {current.webSource&&<SourceLine source={current.webSource}/>}
         <div className="reading-bar"><div className="pager">
           <button className="icon" aria-label="上一页" disabled={pageNo<=1} onClick={()=>changePage(pageNo-1)}><ChevronLeft size={17}/></button>
           {current.count>1?<span>第 <input key={selectedKey} className="page-jump" type="number" min="1" max={current.count} aria-label="跳转位置" defaultValue={pageNo}
@@ -198,17 +206,23 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
         <div className="tools"><button className="btn" onClick={()=>open('chat')} disabled={!ready||!!info.error}><MessageSquareText size={16}/>对话引用</button>
           <button className="btn subtle" onClick={()=>open('cite')} disabled={!ready||!!info.error}><BookMarked size={16}/>参考出题</button></div>
         </div>
-        <div className={'page-box'+(zoom?' zoomed':'')}>
+        {ready&&!info.error&&(info.reviewKey||info.reviewed)&&<ScanPage key={selectedKey} doc={current} page={info} surface={surface} disabled={!!packing||working} saved={(file,info)=>{
+          update(list=>list.map(m=>m.id===file.id?file:m))
+          setInfo(info);notify('已保存校对文字，可按原页检索与引用。')
+        }}/>}
+        <div ref={surface} className={'page-box'+(zoom?' zoomed':'')}>
           {<Reader key={current.id} doc={current} page={pageNo} ready={i=>{resolved(selectedKey);setInfo(i)}}/>}
         </div>
         <div className="reading-foot">
-          <small>{current.format==='Word'?'Word 仅预览正文，按分页符与段落长度分段。':current.format==='图片'?'图片按单张引用，原题请手动摘录。':ready&&!info.text?'本页没有文字层，请手动摘录。':'引文按 PDF 实际页序定位。'}</small>
+          <small>{ready&&info.reviewed?'已校对文字关联原件，引用时请核对图表与公式。':ready&&info.reviewKey?'此页没有文字层，校对后可检索正文。':current.format==='Word'?'Word 仅预览正文，按分页符与段落长度分段。':current.format==='图片'?'图片按单张引用，原题请手动摘录。':ready&&!info.text?'本页没有文字层，请手动摘录。':'引文按 PDF 实际页序定位。'}</small>
           <button className="text-link" onClick={()=>open('drafts')}><Paperclip size={15}/>试题草稿 {drafts.length}<ChevronDown size={14}/></button>
         </div></>:<div className="empty no-selection"><PanelTopOpen size={42}/><p>选择资料后，在这里预览和引用。</p>
           <button className="text-link" onClick={()=>open('drafts')}>查看试题草稿 {drafts.length}</button></div>}
       </section>}
     </div>
-    {(mode==='upload'||mode==='edit')&&<Upload close={close} total={totalBytes(all)} initial={mode==='edit'?current:undefined} add={added}/>}
+    {mode==='sources'&&<Sources files={files} canImport={available&&!loading&&!failed&&!packing} close={close}
+      onUpload={s=>{setSite(s);open('upload')}} onRead={id=>{close();reset();locate(id)}}/>}
+    {(mode==='upload'||mode==='edit')&&<Upload close={close} total={totalBytes(all)} initial={mode==='edit'?current:undefined} site={mode==='upload'?site:undefined} existing={site?files:undefined} add={added}/>}
     {mode==='remove'&&(remove||discard)&&<Dialog title={remove?'删除这份云端资料？':'删除这份草稿？'} close={close}>
       <p>{remove?'将删除「'+remove.title+'」的私人原件、索引和 '+removeCount+' 份关联草稿，释放 '+bytes(remove.bytes)+'。已导入的试卷、历史答卷和本地文件保留。':'将永久删除《'+discard!.name+'》的这份草稿。原件和已导入的试卷保留。'}</p>
       <div className="bar right"><button className="btn" disabled={working} onClick={close}>取消</button>

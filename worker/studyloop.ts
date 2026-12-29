@@ -6,13 +6,18 @@ import { seed } from '../src/seed'
 import {taskTools,taskTool,tasksApi,progress} from './tasks'
 import {materialTools,materialTool,materialsApi,upload,verifyCitations,type PrivateFiles} from './materials'
 import {handoffTool,getHandoff,handoffApi} from './handoff'
+import {atlasApi,atlasTool,atlasTools} from './atlas'
+import {lessonInstructions,lessonTool,lessonTools} from './lesson'
 
 interface Statement {
   bind(...parameters: (string | number | null)[]): Statement
   first<T>(): Promise<T | null>
   all<T>(): Promise<{ results: T[] }>
 }
-export interface Environment { DB: { prepare(query: string): Statement }; BUCKET?:PrivateFiles; STUDYLOOP_SITE_URL?: string }
+export interface Environment { DB: { prepare(query: string): Statement; batch<T>(statements:Statement[]):Promise<{results:T[]}[]> }; BUCKET?:PrivateFiles;
+  // Only the isolated scan preview provides this offline PDF verifier.
+  verifyScanPdf?:(bytes:Uint8Array,count:number,expected:string[]|number)=>Promise<boolean>
+  STUDYLOOP_SITE_URL?: string }
 type StoredImport = {
   sequence: number; exam_id: string; title: string; subject_id: string; subject_name: string
   chapter_id: string; chapter_name: string; section_id: string; section_name: string
@@ -33,7 +38,7 @@ const jsonHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Opti
 const listTool = {
   name: 'list_studyloop_catalog',
   title: '查询 StudyLoop 题库目录',
-  description: '查询当前用户的科目、章节、小节 ID 和最近入库试卷。出题前调用本工具，复用已有 ID 和名称。用户提出新的目录时可以创建。',
+  description: '查询当前用户的科目、章节、小节 ID 和最近入库试卷。出题前调用本工具，复用已有 ID 和名称。用户提出新的目录时可以创建。学新课、复习知识点或检查图谱同步请用 start_studyloop_lesson。',
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   annotations: { readOnlyHint: true, openWorldHint: false },
 }
@@ -196,9 +201,10 @@ async function mcp(request: Request, env: Environment, panel?: () => string) {
   const resource = { uri: panelUri, mimeType: 'text/html;profile=mcp-app', name: 'StudyLoop · 答题' }
   if (method === 'server/discover') return result({ supportedVersions: [platformProtocol], capabilities, serverInfo,
     _meta: { 'io.modelcontextprotocol/serverInfo': serverInfo } })
-  if (method === 'initialize') return result({ protocolVersion: legacyProtocol, capabilities, serverInfo })
+  if (method === 'initialize') return result({ protocolVersion: legacyProtocol, capabilities, serverInfo, instructions:lessonInstructions })
   if (method === 'ping') return result({})
-  if (method === 'tools/list') return result({ tools: [listTool, importTool, ...reviewTools, ...taskTools,...materialTools,handoffTool] })
+  // Older clients expect the six practice tools first and the original two atlas tools last.
+  if (method === 'tools/list') return result({ tools: [listTool, importTool, ...reviewTools, ...lessonTools, ...taskTools,...materialTools,handoffTool,...atlasTools] })
   if (method === 'resources/list') return result({ resources: [resource] })
   if (method === 'resources/templates/list') return result({ resourceTemplates: [] })
   if (method === 'resources/read') {
@@ -217,6 +223,14 @@ async function mcp(request: Request, env: Environment, panel?: () => string) {
     const session = await sessionRef(user, meta)
     const site = env.STUDYLOOP_SITE_URL || request.url
     const args = call.data.arguments
+    if(lessonTools.some(t=>t.name===call.data.name)){
+      const data=await lessonTool(env.DB,user,seedState,call.data.name,args,session,site)
+      return result(toolResult(JSON.stringify(data),data))
+    }
+    if(atlasTools.some(t=>t.name===call.data.name)){
+      const data=await atlasTool(env.DB,user,seedState,call.data.name,args,session)
+      return result(toolResult(JSON.stringify(data),data))
+    }
     if(call.data.name===handoffTool.name){
       const summary=await getHandoff(env.DB,user,args)
       return result(toolResult(JSON.stringify(summary),summary))
@@ -280,13 +294,14 @@ async function reviewWorkspace(db:Environment['DB'],user:string,raw:unknown,sess
   return result
 }
 async function webApi(request: Request, env: Environment, url: URL) {
-  if (['/api/studyloop/review','/api/studyloop/tasks','/api/studyloop/materials','/api/studyloop/handoffs'].includes(url.pathname)) {
+  if (['/api/studyloop/review','/api/studyloop/tasks','/api/studyloop/materials','/api/studyloop/handoffs','/api/studyloop/atlas'].includes(url.pathname)) {
     if (request.method !== 'POST') return json({ error: '仅接受 POST。' }, 405)
     try {
       const user = owner(request)
       if (request.headers.get('origin') !== url.origin || request.headers.get('x-studyloop-account') !== await accountKey(request))
         return json({ error: '来源或登录账号发生变化，请刷新。' }, 403)
       if(url.pathname.endsWith('/tasks'))return json(await tasksApi(env.DB,user,await readJson(request)))
+      if(url.pathname.endsWith('/atlas'))return json(await atlasApi(env.DB,user,seedState,await readJson(request)))
       if(url.pathname.endsWith('/handoffs'))return json(await handoffApi(env.DB,user,await readJson(request)))
       if(url.pathname.endsWith('/materials')){
         if(request.headers.get('content-type')==='application/octet-stream')return json(await upload(request,env,user),201)
@@ -299,7 +314,7 @@ async function webApi(request: Request, env: Environment, url: URL) {
   if (url.pathname === '/api/studyloop/desktop') {
     try {
       const account = await accountKey(request)
-      if (request.method === 'GET') return json({ account })
+      if (request.method === 'GET') return json({ account, singleImageSubmit:true })
       if (request.method !== 'POST') return json({error:'不支持的请求。'},405)
       if (request.headers.get('origin') !== url.origin || request.headers.get('x-studyloop-account') !== account)
         return json({error:'登录账号发生变化，请重新连接。'},403)

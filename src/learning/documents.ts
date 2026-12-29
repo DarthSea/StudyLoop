@@ -3,11 +3,12 @@ import {z} from 'zod'
 import {account} from '../storage'
 import {service} from './client'
 import {material,fileType,validFile,uploadIndex,indexedPage,digest,maxIndex,maxParts,maxFile,type Material,type Metadata,type Draft} from './material'
-export type Attributes=Pick<Metadata,'title'|'year'|'chapter'|'subject'|'kind'>
+export type Attributes=Pick<Metadata,'title'|'year'|'chapter'|'subject'|'kind'|'webSource'>
 
 export async function pdfReader(bytes:ArrayBuffer){
   const [{getDocument,GlobalWorkerOptions},{default:path}]=await Promise.all([import('pdfjs-dist'),import('pdfjs-dist/build/pdf.worker.min.mjs?url')])
   GlobalWorkerOptions.workerSrc=path
+  // Scanned A4 pages at 600 dpi can exceed 34 million pixels. Retain a finite decoder cap.
   return getDocument({data:new Uint8Array(bytes),isEvalSupported:false,useSystemFonts:true,useWasm:false,disableAutoFetch:true,
     disableStream:true,enableXfa:false,stopAtErrors:false,maxImageSize:40000000,isOffscreenCanvasSupported:false})
 }

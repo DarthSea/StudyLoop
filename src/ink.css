@@ -68,7 +68,12 @@
 .ink-white{box-shadow:inset 0 0 0 1px var(--border)}
 .ink-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .ink-canvas:focus-visible{outline:1px solid var(--primary);outline-offset:2px}
-.ink-canvas.eraser{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26'%3E%3Ccircle cx='13' cy='13' r='11' fill='white' fill-opacity='.4' stroke='%23666'/%3E%3C/svg%3E") 13 13,crosshair}
+.ink-canvas.pen,.ink-canvas.eraser{cursor:none}
+.ink-pen-pointer{position:absolute;pointer-events:none;z-index:2;width:24px;height:24px;transform:translate(-3px,-21px)}
+.ink-pen-pointer svg,.ink-eraser-glyph{display:block;overflow:visible;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
+.ink-eraser-pointer{position:absolute;pointer-events:none;z-index:2;transform:translate(-50%,-50%);border-radius:50%;box-sizing:border-box;border:1.5px solid #202635;box-shadow:0 0 0 1px #fff;background:rgba(255,255,255,.12)}
+.ink-eraser-glyph{position:absolute;left:100%;bottom:70%;margin-left:2px}
+.ink-pen-pointer[hidden],.ink-eraser-pointer[hidden]{display:none}
 .ink-canvas.hand{cursor:grab}.ink-canvas.hand:active{cursor:grabbing}
 :root[data-theme=dark] .ink-canvas{filter:invert(1) hue-rotate(180deg)}
 @media(prefers-color-scheme:dark){:root[data-theme=system] .ink-canvas{filter:invert(1) hue-rotate(180deg)}}

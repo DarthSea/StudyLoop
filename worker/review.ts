@@ -3,7 +3,7 @@ import {
   blankAnswer, blankState, checkGrade, gradeSchema, imageRefs, key, maxScore, now,
   optionsFor, sameRecord, validateState, type ChatSource, type Grade, type StoredGrade,
 } from '../src/model'
-import { panelVersion, recordSchema, reviewAction, submissionLimit, validateSubmission, type SourceMatch } from '../src/reviewProtocol'
+import { panelVersion, recordSchema, reviewAction, singleSubmitLimit, submissionLimit, validateSubmission, type SourceMatch } from '../src/reviewProtocol'
 import type { Environment } from './studyloop'
 
 type Db = Environment['DB']
@@ -94,7 +94,7 @@ export async function openPanel(db: Db, user: string, args: unknown, session: st
   const set = saved ? JSON.parse(saved.payload).snapshot : row ? JSON.parse(row.payload) : null
   const path = saved ? '/#attempt/' + saved.attempt_id : set ? '/#library/' + set.subject.id + '?paper=' + set.exam.id : '/#cloud'
   const url = new URL(path, site).href
-  return { account, url, set, attemptId, source: row ? originInfo(row) : undefined,
+  return { account, url, set, attemptId, singleImageSubmit:true, source: row ? originInfo(row) : undefined,
     sourceMatch: compareSource(row?.source_session ?? null, session),
     recent: recent.results.map(r => {
       const sourceMatch = compareSource(r.source_session, session)
@@ -118,19 +118,19 @@ async function getImage(db: Db, user: string, attemptId: string, imageId: string
   if (!row) throw new RequestError('手写图未能读取，请重试同步。', 404)
   return row.data_url
 }
+async function storeImage(db:Db,user:string,attemptId:string,imageId:string,dataUrl:string) {
+  if (!validImage(dataUrl)) throw new RequestError('手写图数据无效，请重新添加图片。')
+  const row = await db.prepare(`INSERT INTO studyloop_answer_images (owner_id,attempt_id,image_id,data_url)
+    SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM studyloop_submissions WHERE owner_id=? AND attempt_id=?)
+    ON CONFLICT(owner_id,attempt_id,image_id) DO NOTHING RETURNING image_id`)
+    .bind(user,attemptId,imageId,dataUrl,user,attemptId).first()
+  if (!row && await getImage(db,user,attemptId,imageId) !== dataUrl)
+    throw new RequestError('同 ID 图片与已保存内容冲突。', 409)
+  return {imageId}
+}
 export async function workspace(db: Db, user: string, raw: unknown, session: string | null) {
   const data = reviewAction.parse(raw)
-  if (data.action === 'upload') {
-    const { attemptId, imageId, dataUrl } = data
-    if (!validImage(dataUrl)) throw new RequestError('手写图数据无效，请重新添加图片。')
-    const row = await db.prepare(`INSERT INTO studyloop_answer_images (owner_id,attempt_id,image_id,data_url)
-      SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM studyloop_submissions WHERE owner_id=? AND attempt_id=?)
-      ON CONFLICT(owner_id,attempt_id,image_id) DO NOTHING RETURNING image_id`)
-      .bind(user,attemptId,imageId,dataUrl,user,attemptId).first()
-    if (!row && await getImage(db,user,attemptId,imageId) !== dataUrl)
-      throw new RequestError('同 ID 图片与已保存内容冲突。', 409)
-    return { imageId }
-  }
+  if (data.action === 'upload')return storeImage(db,user,data.attemptId,data.imageId,data.dataUrl)
   if (data.action === 'submit') {
     const { attempt, gradingId } = data
     const payload = JSON.stringify(attempt)
@@ -144,6 +144,13 @@ export async function workspace(db: Db, user: string, raw: unknown, session: str
       .bind(user,attempt.examId).first<{payload:string}>()
     if (!paper || !sameRecord(JSON.parse(paper.payload), attempt.snapshot))
       throw new RequestError('题目快照与聊天原卷不同。请保留本地答卷并使用导出批改。', 409)
+    // It is the same upload followed by the same submission checks, in one
+    // transport round trip. Never store the inline data in the answer payload.
+    if(data.image){
+      if(bytes(JSON.stringify(data))>singleSubmitLimit)throw new RequestError('单图合并请求过大，请分步同步。',413)
+      if(refs.length!==1||refs[0].id!==data.image.imageId)throw new RequestError('随卷手写图与答卷不匹配。',409)
+      await storeImage(db,user,attempt.id,data.image.imageId,data.image.dataUrl)
+    }
     const files = await db.prepare('SELECT image_id FROM studyloop_answer_images WHERE owner_id=? AND attempt_id=?')
       .bind(user,attempt.id).all<{image_id:string}>()
     const ids = new Set(files.results.map(f => f.image_id))
@@ -154,7 +161,8 @@ export async function workspace(db: Db, user: string, raw: unknown, session: str
     const row = await stored(db,user,attempt.id)
     if (!added && (row.grading_id !== gradingId || !sameRecord(JSON.parse(row.payload),attempt)))
       throw new RequestError('答卷 ID 已被另一份提交使用，原答卷保持不变。',409)
-    return receipt(row, session)
+    const confirmed=receipt(row,session)
+    return data.image?{...confirmed,uploadedImageId:data.image.imageId}:confirmed
   }
   if (data.action === 'feed') {
     const entry = async (table: 'studyloop_submissions' | 'studyloop_grades', after: number) =>

@@ -1,6 +1,6 @@
 import './browserValidation'
 import { lazy,Suspense,useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import {CalendarCheck2,FolderOpen,History} from 'lucide-react'
+import {CalendarCheck2,FolderOpen,History,Network} from 'lucide-react'
 import {usePlanProgress} from './learning/client'
 import { createRoot } from 'react-dom/client'
 import { ArrowDownToLine, ArrowLeft, BookOpen, ChartNoAxesCombined, ChevronRight, Pin, PinOff, CircleHelp, CloudDownload, HardDrive, Infinity as Loop, FileCheck2, Import, LayoutDashboard, PanelLeft, Moon, NotebookPen, Settings, Sun, X, Search } from 'lucide-react'
@@ -44,6 +44,8 @@ import './studio/writing.css'
 const Materials=import.meta.env.MODE==='hosted'?lazy(()=>import('./learning/Materials')):null
 const Records=import.meta.env.MODE==='hosted'?lazy(()=>import('./learning/Records')):null
 const Planner=import.meta.env.MODE==='hosted'?lazy(()=>import('./learning/Planner')):null
+const Atlas=import.meta.env.MODE==='hosted'?lazy(()=>import('./atlas/Atlas')):null
+const atlasPreview=!!document.querySelector('meta[name="studyloop-preview"][content="atlas"]')
 const shortcuts = [['home','首页'],...(hosted?[['tasks','今日任务'],['materials','资料库']]:[]),['library','题库'],...(hosted?[['records','学习记录']]:[]),['wrongs','错题本'],['results','成绩'],['analysis','学习分析']]
 
 const groups = [
@@ -51,6 +53,7 @@ const groups = [
     {path:'home',name:'学习首页',icon:LayoutDashboard},
     ...(hosted?[{path:'tasks',name:'今日任务',icon:CalendarCheck2}]:[]),
     {path:'library',name:'题库',icon:BookOpen},
+    ...(hosted?[{path:'atlas',name:'知识图谱',icon:Network}]:[]),
     ...(hosted?[{path:'materials',name:'资料库',icon:FolderOpen}]:[]),
   ]},{title:'复习与进度',links:[
     {path:'results',name:'成绩与批改',icon:FileCheck2},
@@ -109,7 +112,7 @@ function App() {
   },[])
   const [pinned,setPinned] = useState(()=>{try{return sessionStorage.getItem('studyloop-pin')!=='0'}catch{return true}})
   const [current]=route.split(/[/?]/)
-  const docked=pinned&&desktopWidth&&!inPanel&&!['attempt','review','print'].includes(current)
+  const docked=pinned&&desktopWidth&&!inPanel&&!['attempt','review','print','atlas'].includes(current)
   const hover = useRef(0)
   const cancelHover = () => window.clearTimeout(hover.current)
   const setPin = (active:boolean) => {
@@ -218,6 +221,7 @@ function App() {
   switch (page) {
     case 'panel': content = inPanel ? <PanelHome/> : missing; break
     case 'home': content = <Home today={today} scene={appearance.scene} />; break
+    case 'atlas': content = hosted&&Atlas?<Suspense fallback={<p>正在打开知识图谱…</p>}><Atlas route={route} syncing={cloudSync.status.busy} syncError={cloudSync.status.failure}/></Suspense>:missing;break
     case 'materials': content = hosted&&Materials?<Suspense fallback={<p>正在打开资料库…</p>}><Materials key={route} focus={first} position={Number(second)||1}/></Suspense>:missing;break
     case 'tasks': content = hosted&&Planner?<Suspense fallback={<p>正在打开学习清单…</p>}><Planner key={route} focus={first}/></Suspense>:missing;break
     case 'records': content=hosted&&Records?<Suspense fallback={<p>正在打开学习记录…</p>}><Records key={route} sync={review.sync}/></Suspense>:missing;break
@@ -239,7 +243,7 @@ function App() {
   const theme = appearance.dark
   const toggleTheme=()=>void apply(s=>({...s,theme:theme?'light':'dark'})).catch(e=>toast(formatError(e),true))
   const writing = page === 'attempt' && attempt && !attempt.submittedAt
-  const compact = page==='attempt' || page==='review' || page==='print'
+  const compact = page==='attempt' || page==='review' || page==='print'||page==='atlas'
   const visible = menu || docked
   const dismiss = () => { cancelHover(); setMenu(false) }
   const close = () => { if(docked)setPin(false);dismiss(); requestAnimationFrame(()=>document.getElementById('show-sidebar')?.focus({preventScroll:true})) }
@@ -277,6 +281,8 @@ function App() {
             <button className="icon mobile-menu" id="show-sidebar" aria-controls="navigation" aria-expanded={visible} aria-label="打开侧栏" onClick={e=>{cancelHover();setMenu(true);setFocusSidebar(e.detail===0)}}><PanelLeft size={19}/></button>
             {docked?<div className="room-crumb"><a href="#home">个人空间</a><span>/</span><strong>{index.find(x=>x.path===page)?.name}</strong></div>:<a className="wordmark" href={inkDemo ? location.pathname : '#'+home} title={inkDemo?'退出试写':'StudyLoop'}>{mark}</a>}
             {inkDemo && <a className="exit-trial" href={location.pathname}>退出试写</a>}
+            {page==='atlas'&&<a className="atlas-word" href="#atlas">知识图谱</a>}
+            {atlasPreview&&<small className="atlas-tag">本机预览 · 合成样本</small>}
             {inPanel && <small className="panel-version">v{panelVersion}</small>}
             {compact && attempt && <><span className="crumb-divider">/</span>
               <span className="crumb-label" title={attempt.snapshot.subject.name+' / '+attempt.snapshot.section.name}>{attempt.snapshot.subject.name}　/　{attempt.snapshot.section.name}</span></>}
@@ -287,7 +293,7 @@ function App() {
           <div className="actions head-actions">
             {!compact&&<button className="find-trigger" aria-label="搜索试卷" onClick={()=>setSearch(true)}><Search size={16}/><span>搜索试卷</span><kbd>{mac?'⌘ K':'Ctrl K'}</kbd></button>}
             <Swatches palette={appearance.palette} choose={appearance.choose}/>
-            {!compact&&!inPanel&&<LightMode/>}
+            {(!compact||page==='atlas')&&!inPanel&&<LightMode/>}
             <button className="icon theme-switch" aria-label="切换浅色或深色模式" title={theme?'切换到白天模式':'切换到夜晚模式'} onClick={toggleTheme}>{theme?<Sun size={19}/>:<Moon size={18}/>}</button>
             {!writing&&<a className="icon pref-link" href="#settings" title="个人工作区设置" aria-label="个人工作区设置"><Settings size={18}/></a>}
             {writing&&<div id="exam-controls"/>}

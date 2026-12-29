@@ -5,7 +5,7 @@ import { inPanel, panelVersion, sourceMatch, type SourceMatch } from './reviewPr
 
 const launcherSchema = z.object({
   account: z.string().regex(/^[a-f0-9]{64}$/), url: z.url({ protocol: /^https$/ }),
-  set: questionSetSchema.nullable(), source: sourceSchema.optional(), sourceMatch,
+  set: questionSetSchema.nullable(), source: sourceSchema.optional(), sourceMatch, singleImageSubmit:z.boolean().optional(),
   attemptId: key.optional(), recent: z.array(z.object({ examId: key, title: z.string(), current: z.boolean(), sourceMatch:sourceMatch.optional() })),
 })
 export type Launcher = z.output<typeof launcherSchema>
@@ -60,12 +60,16 @@ function send(message: Message) {
   if (!inPanel || parent === window) throw Error('此页面没有 MCP Apps 宿主，请使用独立站点。')
   parent.postMessage({ jsonrpc: '2.0', ...message }, origin)
 }
+// Do not choose another transport or offer a blind resend after a missing reply.
+export class UnconfirmedMessage extends Error {
+  constructor(){super('未收到宿主的消息回执。请先查看原聊天，避免重复发送。')}
+}
 function rpc(method: string, params: unknown, timeout = 16000) {
   const id = ++sequence
   return new Promise<Result>((resolve, reject) => {
     const timer = window.setTimeout(() => {
       pending.delete(id)
-      reject(Error(method + ' 未收到宿主回执。' + (method === 'ui/message' ? '请先检查原对话，避免重复发送。' : '')))
+      reject(method==='ui/message'?new UnconfirmedMessage():Error(method+' 未收到宿主回执。'))
     }, timeout)
     const done = () => { clearTimeout(timer); pending.delete(id) }
     pending.set(id, { resolve: r => { done(); resolve(r) }, reject: e => { done(); reject(e) } })
@@ -177,7 +181,14 @@ export async function requestGrading(text: string, images: {label:string; dataUr
   // Pick one transport before sending. A timeout never triggers a second message.
   const api=runtime()
   if (!capabilities.message?.text && api?.sendFollowUpMessage) {
-    const reply=await api.sendFollowUpMessage({prompt:text,scrollToBottom:true})
+    let timer:number|undefined,reply:unknown
+    try{
+      reply=await Promise.race([
+        api.sendFollowUpMessage({prompt:text,scrollToBottom:true}),
+        new Promise<never>((_,reject)=>{timer=window.setTimeout(()=>reject(new UnconfirmedMessage()),35000)}),
+      ])
+    }catch{throw new UnconfirmedMessage()}
+    finally{clearTimeout(timer)}
     if (reply && typeof reply==='object' && 'isError' in reply && reply.isError) throw Error('客户端未接受批改消息。')
     return
   }

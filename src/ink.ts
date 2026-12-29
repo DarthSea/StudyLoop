@@ -6,6 +6,7 @@ export type Pen = { tool:'pen'|'eraser'|'hand'; color:Stroke['color']; size:numb
 export const paperWidth = 900
 export const maxHeight = 3600
 export const lineHeight = 45
+export const eraserRadius = (scale:number) => Math.max(7,11*scale)
 export const colors = {black:'#202635',blue:'#2458bd',red:'#be3a44'}
 export const defaultPen: Pen = { tool:'pen',color:'black',size:2.6,paper:'rule' }
 

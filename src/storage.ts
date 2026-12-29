@@ -7,6 +7,7 @@ import { seed } from './seed'
 
 type ImageData = Backup['images'][number]
 export let account = ''
+export let singleImageSubmit = false
 let databaseName = 'StudyLoop'
 let changeEvent: BroadcastChannel | null = null
 
@@ -16,6 +17,7 @@ export async function selectLibrary() {
   if (inPanel) {
     const data = await startPanel()
     account = data.account
+    singleImageSubmit = data.singleImageSubmit === true
     databaseName = 'StudyLoop-Panel-' + account
     channel += '-panel-' + account
   } else if (import.meta.env.MODE === 'hosted') {
@@ -24,6 +26,7 @@ export async function selectLibrary() {
     const profile = await r.json()
     if (!/^[a-f0-9]{64}$/.test(profile.account)) throw Error('账号信息不可用。')
     account = profile.account
+    singleImageSubmit = profile.singleImageSubmit === true
     const key = 'studyloop-original-account'
     if (!inkDemo && !localStorage.getItem(key)) localStorage.setItem(key,account)
     if (!inkDemo && localStorage.getItem(key) !== account) {
