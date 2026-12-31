@@ -98,7 +98,14 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
   const selectedKey=(current?.id??'')+'-'+pageNo
   const [resolvedKey,resolved]=useState('')
   const ready=resolvedKey===selectedKey&&info
-  const changePage=(n:number)=>{if(current&&Number.isInteger(n)&&n>=1&&n<=current.count){select(current.id);go(n)}}
+  const changePage=(n:number)=>{
+    if(!current)return
+    if(!Number.isInteger(n)||n<1||n>current.count){
+      notify('请输入 1 到 '+current.count+' 之间的整数。',true)
+      return
+    }
+    select(current.id);go(n)
+  }
   function added(m:Material){
     const exists=files.some(f=>f.id===m.id)
     update(exists?all.map(f=>f.id===m.id?m:f):[m,...all])
@@ -175,7 +182,7 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
           <div className="file-list" ref={shelf}>{filtered.map(m=><button key={m.id} data-format={m.format} data-kind={m.kind} aria-pressed={reading?current?.id===m.id:selected===m.id} className="file-row" onClick={()=>locate(m.id,match(m.id)?.position??(m.id===current?.id?pageNo:1))}>
             <span className="u308-ph sample-cover" aria-hidden="true">
               <Icon doc={m}/>
-              {!reading&&<><span className="format-mark">{m.format}</span><span className="paper-sample"><strong>{m.kind}</strong><span>{m.title}</span><i/></span></>}
+              {!reading&&<><span className="format-mark">{m.format==='Word'?'DOCX':m.format==='图片'?'IMG':m.format}</span><span className="paper-sample"><strong>{m.kind}</strong><span>{m.title}</span><i/></span></>}
             </span>
             <span className="u308-tx"><b>{m.title}</b><small>{[m.subject,m.kind,m.year].filter(Boolean).join(' · ')}</small>{match(m.id)&&<small className="snippet">{pageName(m,match(m.id)!.position)} · {match(m.id)?.match}</small>}</span>
             {reading?<span className="file-ext">{m.format}</span>:<span className="file-foot">
@@ -228,7 +235,7 @@ export default function Materials({focus,position}:{focus?:string;position:numbe
       <div className="bar right"><button className="btn" disabled={working} onClick={close}>取消</button>
         <button className="btn delete" disabled={working} onClick={removeItem}>{working?'正在删除…':'确认删除'}</button></div></Dialog>}
     {(mode==='cite'||mode==='chat')&&current&&ready&&<Citation source={current} page={info} close={close} initialChat={mode==='chat'} save={d=>{
-      setDrafts([d,...drafts]);open('drafts')
+      setDrafts([d,...drafts]);open('drafts');notify('试题草稿已保存到资料库，确认导入后才会加入题库。')
     }}/>}
     {mode==='drafts'&&<Dialog title={'试题草稿 · '+drafts.length} close={close} size="wide">
       {!drafts.length?<div className="empty">选择资料后点击“参考出题”，保存原题或改编草稿。</div>:<div className="stack">{drafts.map(d=><article className="draft soft" key={d.id}>

@@ -1,12 +1,15 @@
-import { useLayoutEffect, useRef, type Dispatch, type SetStateAction } from 'react'
-import { ArrowDownToLine, ChevronRight, NotebookPen, Search } from 'lucide-react'
-import { learningRows, type Row } from './analytics'
-import { allFilters, formatDate, latestGrade, names } from './model'
+import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { ArrowDownToLine, ChevronRight, NotebookPen, Search, Sparkles } from 'lucide-react'
+import { learningRows, matchesSearch, type Row } from './analytics'
+import { allFilters, formatDate, formatError, installQuestionSets, latestGrade, maxScore, names, type QuestionSet } from './model'
 import { useApp } from './context'
 import { FilterBar } from './dashboard'
 import {bindingTone} from './studio/Volumes'
 import { FilterTray,Cover } from './design/Shelf'
-import { Badge, Empty } from './ui'
+import { directAi } from './reviewProtocol'
+import { AiSetup } from './settings'
+import { diagnoseWrongQuestionsWithAi, generateRetryExamWithAi, diagnosisLimit, retryLimit, useAiConfig } from './ai'
+import { Badge, Empty, Markdown, Notice, QuestionPreview } from './ui'
 
 export const initialBook=()=>({
   filter:allFilters, search:'', open:{} as Record<string,boolean>,
@@ -30,6 +33,7 @@ const tags=({q,result}:Row)=>[...new Set([...q.tags,...(result?.weakTags ?? []),
 export function WrongsPage({book,setBook}:{book:Book;setBook:Dispatch<SetStateAction<Book>>}) {
   const {state,go}=useApp()
   const {filter,search,open,current}=book
+  const ai=useAiConfig()
   const anchor=useRef<HTMLDivElement>(null)
   useLayoutEffect(()=>{
     if(!anchor.current)return
@@ -39,13 +43,7 @@ export function WrongsPage({book,setBook}:{book:Book;setBook:Dispatch<SetStateAc
   },[])
 
   const query=search.trim().toLocaleLowerCase()
-  const rows=learningRows(state,filter).filter(row=>{
-    if(!row.wrong)return false
-    if(!query)return true
-    const {subject,chapter,section,exam}=row.attempt.snapshot
-    return [subject.name,chapter.name,section.name,exam.title,row.q.prompt,...tags(row)]
-      .some(s=>s.toLocaleLowerCase().includes(query))
-  }).sort((a,b)=>Date.parse(b.attempt.submittedAt!)-Date.parse(a.attempt.submittedAt!))
+  const rows=learningRows(state,filter).filter(row=>row.wrong && matchesSearch(row,query)).sort((a,b)=>Date.parse(b.attempt.submittedAt!)-Date.parse(a.attempt.submittedAt!))
   const sessions=groups(rows,r=>r.attempt.id)
   const subjects=groups(rows,r=>r.attempt.snapshot.subject.id)
   const active=Boolean(query || Object.values(filter).some(Boolean))
@@ -117,8 +115,9 @@ export function WrongsPage({book,setBook}:{book:Book;setBook:Dispatch<SetStateAc
     </div>
   }
   return <>
-    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　REVIEW</span><h1>错题本</h1><p>{subjects.length} 个科目 · {sessions.length} 场作答 · {rows.length} 道错题</p></div>
-      <button className="btn" onClick={()=>go('batch?mode=wrong')}><ArrowDownToLine size={16}/>导出错题</button></div>
+    <BookTools key={JSON.stringify([filter,query,ai.config.llmModel,rows.length,rows.slice(0,diagnosisLimit).map(r=>[
+      r.attempt.id,r.q.id,latestGrade(state,r.attempt.id)?.gradingId,r.status,r.times,
+    ])])} rows={rows} subjects={subjects.length} sessions={sessions.length} active={active}/>
     <section className="card flow book-filter" aria-label="错题筛选">
       <div className="book-lookup">
         <label><Search size={16}/><input type="search" aria-label="搜索错题" placeholder="搜索试卷、题干或知识点" value={search} onChange={e=>update({search:e.target.value})}/></label>
@@ -149,5 +148,67 @@ export function WrongsPage({book,setBook}:{book:Book;setBook:Dispatch<SetStateAc
         })}
       </section>
     })}
+  </>
+}
+
+// A late reply belongs to the original sample. Changing filters unmounts its preview and handlers.
+function BookTools({rows,subjects,sessions,active}:{rows:Row[];subjects:number;sessions:number;active:boolean}) {
+  const {state,apply,go,toast}=useApp()
+  const ai=useAiConfig()
+  const [aiBusy,setAiBusy]=useState<''|'diag'|'retry'|'save'>('')
+  const [aiError,setAiError]=useState('')
+  const [diagnosis,setDiagnosis]=useState('')
+  const [retryPaper,setRetryPaper]=useState<QuestionSet>()
+  const mounted=useRef(false)
+  useLayoutEffect(()=>{
+    mounted.current=true
+    return ()=>{mounted.current=false}
+  },[])
+  return <>
+    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　REVIEW</span><h1>错题本</h1><p>{subjects} 个科目 · {sessions} 场作答 · {rows.length} 道错题</p></div>
+      <div className="actions wrap">
+        {directAi && <>
+          <AiSetup />
+          <button className="btn" disabled={!ai.hasKey || !rows.length || aiBusy !== ''} onClick={async()=>{
+            setAiBusy('diag');setAiError('')
+            try{setDiagnosis(await diagnoseWrongQuestionsWithAi(rows))}
+            catch(e){setAiError(formatError(e))}
+            finally{setAiBusy('')}
+          }}><Sparkles size={16}/>{aiBusy==='diag'?'诊断中…':'AI 错题诊断'}</button>
+          <button className="btn primary" disabled={!ai.hasKey || !!retryPaper || !rows.length || aiBusy !== ''} onClick={async()=>{
+            setAiBusy('retry');setAiError('')
+            try{
+              const set=await generateRetryExamWithAi(rows,state)
+              setRetryPaper(set)
+              if (mounted.current) toast('已生成强化卷预览，确认保存后加入题库。')
+            }catch(e){setAiError(formatError(e))}
+            finally{setAiBusy('')}
+          }}><Sparkles size={16}/>{aiBusy==='retry'?'强化组卷中…':'AI 生成专项强化卷'}</button>
+        </>}
+        <button className="btn" onClick={()=>go('batch?mode=wrong')}><ArrowDownToLine size={16}/>导出错题</button>
+      </div></div>
+    {directAi && rows.length>0 && <p className="meta ai-scope">向 {ai.config.llmModel} 发送当前筛选中的题干摘要、得分与错因，不含图片。诊断取最近 {Math.min(rows.length,diagnosisLimit)} 题，强化取最近 {Math.min(rows.length,retryLimit)} 题，归入首题所在小节。{active && '导出时保留筛选，请选择试卷。'}</p>}
+    <Notice kind="error" message={aiError}/>
+    {retryPaper && <section className="card flow" aria-label="AI 专项强化卷">
+      <div className="section-head">
+        <div><h2>{retryPaper.exam.title}</h2><p className="meta">{retryPaper.subject.name} / {retryPaper.chapter.name} / {retryPaper.section.name} · 共 {retryPaper.exam.questions.length} 题 · {maxScore(retryPaper)} 分</p></div>
+        <div className="actions wrap">
+          <button className="btn primary" disabled={!!aiBusy} onClick={async()=>{
+            setAiBusy('save');setAiError('')
+            try{
+              await apply(draft=>installQuestionSets(draft,[retryPaper]))
+              go(`library/${retryPaper.subject.id}?paper=${retryPaper.exam.id}`)
+            }catch(e){setAiError(formatError(e))}
+            finally{setAiBusy('')}
+          }}>保存并开始强化练习</button>
+          <button className="text-button" disabled={!!aiBusy} onClick={()=>setRetryPaper(undefined)}>放弃预览</button>
+        </div>
+      </div>
+      <QuestionPreview questions={retryPaper.exam.questions}/>
+    </section>}
+    {diagnosis && <section className="card flow" aria-label="AI 错题诊断">
+      <div className="section-head"><h2>AI 错题诊断报告</h2><button className="text-button" onClick={()=>setDiagnosis('')}>收起</button></div>
+      <Markdown text={diagnosis}/>
+    </section>}
   </>
 }

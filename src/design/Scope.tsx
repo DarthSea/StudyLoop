@@ -34,7 +34,7 @@ export function Scope({value,apply,close}:{value:HomeScope;apply:(v:HomeScope)=>
     setSel(i)
     const v=btn.current?.querySelector('.u031-v')
     if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
-      v?.animate([{transform:'translateY(8px)',opacity:0},{transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.34,1.45,.64,1)'})
+      v?.animate([{transform:'translateY(8px)',opacity:0},{transform:'none',opacity:1}],{duration:160,easing:'cubic-bezier(.16,1,.3,1)'})
     collapse(true)
   }
   useLayoutEffect(()=>{if(open)list.current?.focus({preventScroll:true})},[open])

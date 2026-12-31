@@ -39,7 +39,7 @@ export function Revisit({item,close}:{item:Miss;close:()=>void}){
   }
   return <Dialog title="错题复习" close={()=>{if(!busy)close()}} size="wide">
     <div className="inline-intro"><Jacket subject={subject.id} name={subject.name}/><div><strong>{subject.name} · {chapter.name}</strong>
-      <p>{exam.title} · 第 {item.index+1} 题</p></div><span className="pill amber">曾错 {item.count} 次</span></div>
+      <p>{exam.title} · 第 {item.index+1} 题</p></div><span className="pill error">曾错 {item.count} 次</span></div>
     <div className="eyebrow">{checked?'核对本次作答':'先独立重做，再查看解析'}</div>
     <div className="revisit-body"><QuestionBody q={q}/></div>
     {!checked?<div className="stack">

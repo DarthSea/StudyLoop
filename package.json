@@ -11,7 +11,9 @@
     "start": "node serve.mjs",
     "test": "npm run build:hosted && node --test tests/v3-protocol.mjs tests/material-api.mjs tests/plans.mjs tests/records.mjs tests/hints.mjs",
     "test:v32": "npm run build:hosted && node --test --test-concurrency=2 tests/v3-protocol.mjs tests/material-api.mjs tests/plans.mjs tests/records.mjs tests/hints.mjs tests/atlas-api.mjs tests/atlas-learning.mjs tests/chat-learning.mjs tests/ink-input.mjs tests/ink.mjs tests/scan-web.mjs tests/source-references.mjs tests/review-delivery.mjs tests/review-single.mjs",
+    "test:usability": "npm run build:hosted && node --test tests/usability-browser.mjs && node tests/ui-usability.mjs",
     "test:hosted": "node --test tests/hosted.mjs",
+    "test:ai": "npm run build && npm run build:hosted && node --test tests/ai-proxy.mjs tests/ai-browser.mjs",
     "test:e2e": "node --test tests/e2e.mjs",
     "test:protocol": "node --test tests/v3-protocol.mjs",
     "test:math": "node --test tests/math.mjs"

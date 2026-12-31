@@ -28,12 +28,11 @@ export function useMorph(box:RefObject<HTMLElement|null>){
       if(a?.ph!==b.ph||!b.w||!b.h)return
       const sx=a.w/b.w,sy=a.h/b.h
       animations.push(b.ph.animate([{
-        transform:'translate('+(a.x-b.x)+'px,'+(a.y-b.y)+'px) scale('+sx+','+sy+')',
-        borderRadius:(list?14/sx:10/sx)+'px'
-      },{transform:'none'}],{duration:560,delay:i*25,easing:'cubic-bezier(.3,1.15,.4,1)',fill:'backwards'}))
+        transform:'translate('+(a.x-b.x)+'px,'+(a.y-b.y)+'px) scale('+sx+','+sy+')'
+      },{transform:'none'}],{duration:160,delay:Math.min(i*6,24),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'}))
       const text=b.ph.parentElement!.querySelector('.u308-tx')
       if(list&&text)animations.push(text.animate([{opacity:0,transform:'translateX(-10px)'},{opacity:1,transform:'none'}],{
-        duration:320,delay:300+i*30,fill:'backwards'
+        duration:160,delay:Math.min(i*6,24),easing:'cubic-bezier(.16,1,.3,1)',fill:'backwards'
       }))
     })
     return ()=>{animations.forEach(a=>a.cancel());animations.length=0}

@@ -5,7 +5,7 @@
 .review-desk{flex:1;min-height:0;min-width:0;gap:12px;padding:15px 0}
 .review-heading,.review-heading-info,.review-save,.review-save-error{display:flex;align-items:center;gap:12px;min-width:0}
 .review-heading{justify-content:space-between}
-.review-heading-info .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.review-heading-info .meta{overflow-wrap:anywhere}
 .review-heading-info .back,.review-heading .actions,.review-heading-info h1{flex-shrink:0}
 .review-heading .actions{flex-wrap:nowrap}
 .app .review-heading-info h1{font-size:1.18rem;margin:0;letter-spacing:0}
@@ -17,7 +17,7 @@
 .review-spread .question-pane header>div span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .review-material .review-block{display:flex;flex-direction:column;gap:10px;min-width:0;overflow-wrap:anywhere}
 .review-block+.review-block{margin-top:19px;border-top:1px solid var(--border);padding-top:18px}
-.review-material h2,.review-material h3{margin:0;font-weight:620;line-height:1.5}
+.review-material h2,.review-material h3{margin:0;font-weight:600;line-height:1.5}
 .review-material h2{font-size:1rem}
 .review-material h3{font-size:.875rem;color:var(--muted);margin-bottom:5px}
 .review-material .review-answer{border-left:2px solid var(--line);padding-left:12px}
@@ -32,13 +32,13 @@
 .review-material .graph svg{max-height:210px}
 .review-material .graph text{font-size:16px;stroke:var(--surface);stroke-width:4px;paint-order:stroke fill}
 .review-pen-bar strong{white-space:nowrap}
-.review-spread .review-pen-bar .ink-bar{border:0;background:transparent;padding:0;min-width:0;gap:0;flex-wrap:nowrap}
+.review-spread .review-pen-bar .ink-bar{flex:0 1 auto;max-width:100%;border:0;background:transparent;padding:0;min-width:0;gap:0;flex-wrap:nowrap}
 .review-pen-bar .ink-toolbar{overflow-x:auto;scrollbar-width:thin;gap:3px;flex-wrap:nowrap}
 .review-pen-bar .ink-toolbar select{min-height:29px}
 .review-spread .pane-scroll{padding:18px clamp(14px,1.7vw,26px) 24px}
 .review-writing{overflow-anchor:none}
 .review-extras{margin-top:14px;scroll-margin-top:10px}
-.review-extras .editor{border-radius:6px}
+.review-extras .editor{border-radius:4px}
 .review-extras .editor>.toolbar{padding:4px 10px;background:var(--soft);font-size:.875rem}
 .review-extras .editor .btn.small{border:0;background:none;color:var(--muted);min-height:28px;padding:3px}
 .review-extras .editor textarea{line-height:1.6;min-height:80px;padding:9px 12px}

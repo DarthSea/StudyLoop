@@ -1,5 +1,5 @@
 import {useRef,useState,type RefObject} from 'react'
-import {CheckCircle2,Download,FileScan,Languages,ScanText,Upload,ZoomIn,ZoomOut} from 'lucide-react'
+import {CheckCircle2,Download,FileScan,Languages,ScanText,Sparkles,Upload,ZoomIn,ZoomOut} from 'lucide-react'
 import {z} from 'zod'
 import {account} from '../storage'
 import {RadioChoice,TickMark} from '../design/Choices'
@@ -7,6 +7,8 @@ import {Dialog} from './Common'
 import {service} from './client'
 import {indexedPage,material,pageName,scanMethod,segment,type ScanMethod,type Material,type PageInfo} from './material'
 import {scanKit,readScan} from './scanKit'
+import {AiSetup} from '../settings'
+import {recognizeScanPageWithAi,useAiConfig} from '../ai'
 import './scan.css'
 
 type Language=Exclude<ScanMethod,'manual'>
@@ -54,7 +56,8 @@ export function ScanPage({doc,page,surface,disabled,saved}:{
   const [current,set]=useState(()=>loadDraft(key))
   const [png,show]=useState(''),[larger,zoom]=useState(false)
   const [lang,language]=useState<Language>(current.method==='manual'?'zh-Hans-CN':current.method)
-  const [error,warn]=useState(''),[busy,work]=useState<''|'open'|'scan'|'save'>('')
+  const ai=useAiConfig()
+  const [error,warn]=useState(''),[busy,work]=useState<''|'open'|'scan'|'ai'|'save'>('')
   const [consent,approve]=useState(false),[temporary,memoryOnly]=useState(false)
   const reviewed=!!page.reviewed,hasDraft=!!current.text.trim()
   const state=reviewed?'已校对 · 可检索':hasDraft?'需复核':'未识别'
@@ -92,6 +95,15 @@ export function ScanPage({doc,page,surface,disabled,saved}:{
     warn('')
     try{scanKit(png,doc.digest,page.number,lang)}
     catch(e){warn(e instanceof Error?e.message:'本页识别包生成失败，可手工录入。')}
+  }
+  async function recognizeAi(){
+    if(!ai.hasKey||busy||reviewed||hasDraft)return
+    work('ai');warn('');approve(false)
+    try{
+      const text=await recognizeScanPageWithAi(png,langNames[lang])
+      change(text,lang)
+    }catch(e){warn(e instanceof Error?e.message:'AI 视觉识图未完成，可使用离线识别包或手工录入。')}
+    finally{work('')}
   }
   async function importDraft(file:File){
     if(busy||reviewed||hasDraft)return
@@ -134,19 +146,21 @@ export function ScanPage({doc,page,surface,disabled,saved}:{
         </div>
         <div className="stack scan-edit">
           <div className="title-row">
-            <strong><Languages size={17}/>{reviewed?'已确认正文':window.studyLoopLocalScan?'Windows 本机识别':'离线识别与手工录入'}</strong>
-            <span className="pill" role="status">{busy==='scan'?'正在识别…':state}</span>
+            <strong><Languages size={17}/>{reviewed?'已确认正文':'页面识别与手工录入'}</strong>
+            <span className="pill" role="status">{busy==='scan'?'正在处理本地识别…':busy==='ai'?'正在用视觉模型识别…':state}</span>
           </div>
           {!reviewed&&!hasDraft&&<div className="bar scan-actions">
             <div className="ux" role="radiogroup" aria-label="识别语言">
               {(['zh-Hans-CN','en-US'] as const).map(code=><RadioChoice key={code} name="scan-language" checked={lang===code}
                 change={active=>{if(!busy&&active)language(code)}}>{langNames[code]}</RadioChoice>)}
             </div>
+            {!busy&&<AiSetup />}<button className={ai.hasKey?'btn primary':'btn subtle'} disabled={!ai.hasKey || !!busy} onClick={()=>void recognizeAi()}><Sparkles size={16}/>{busy==='ai'?'识别中…':'AI 视觉识图'}</button>
+            <small>AI 视觉识图将当前页图片发送至 {ai.config.vlmModel}，生成待校对草稿。</small>
             {window.studyLoopLocalScan
-              ?<button className="btn subtle" disabled={!!busy} onClick={()=>void recognize()}><ScanText size={16}/>{busy==='scan'?'识别中…':'识别本页'}</button>
+              ?<button className="btn subtle" disabled={!!busy} onClick={()=>void recognize()}><ScanText size={16}/>识别本页</button>
               :<>
                 <button className="btn subtle" disabled={!!busy} onClick={getKit}><Download size={16}/>下载本页识别包</button>
-                <small>在 Windows 上解压，双击 Start-OCR.cmd，再导入同目录的 result.json。压缩包含本页图像，请妥善保管。</small>
+                <small>离线识别请解压识别包，双击 Start-OCR.cmd 后导入 result.json。</small>
                 <input ref={picker} type="file" accept=".json" hidden aria-label="选择本页识别稿" onChange={e=>{
                   const file=e.target.files?.[0];e.target.value=''
                   if(file)void importDraft(file)
@@ -161,7 +175,7 @@ export function ScanPage({doc,page,surface,disabled,saved}:{
               value={reviewed?page.text:current.text} onChange={e=>change(e.target.value,current.method)}/>
           </label>
           {reviewed?<small>已按原始位置保存，可在资料库检索或在对话中按页引用。</small>:<>
-            <small className="scan-note">{temporary?'无法使用浏览器存储，切页前请先复制草稿。':'网页草稿仅存当前标签页，确认前不会进入检索或对话。'}{hasDraft&&method!=='manual'?' 本机引擎未提供置信度。清空草稿可重新识别。':''}</small>
+            <small className="scan-note">{temporary?'无法使用浏览器存储，切页前请先复制草稿。':'网页草稿仅存当前标签页，确认前不会进入检索或对话。'}{hasDraft&&method!=='manual'?' 请逐行核对，清空草稿可重新识别。':''}</small>
             {hasDraft&&<TickMark checked={consent} change={v=>{if(!busy)approve(v)}}>我已对照{name}原件核实文字</TickMark>}
           </>}
           {error&&<small className="error" role="alert">{error}</small>}

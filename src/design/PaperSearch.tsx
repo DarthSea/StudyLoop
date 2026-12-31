@@ -65,7 +65,7 @@ export function PaperSearch({selection,select,catalog,archived,children,create}:
     const up=n>prevCount.current
     prevCount.current=n
     if(motion())count.current?.animate([{transform:'translateY('+(up?8:-8)+'px)',opacity:0},{transform:'none',opacity:1}],
-      {duration:300,easing:'cubic-bezier(.2,.8,.2,1)'})
+      {duration:160,easing:'cubic-bezier(.16,1,.3,1)'})
   })
   function type(value:string){
     setRaw(value)
@@ -133,7 +133,7 @@ export function PaperSearch({selection,select,catalog,archived,children,create}:
         {!!papers.length&&<div className="u092-grid paper-list" aria-label="试卷搜索结果">
           {papers.map(p=>{
             const show=previous.current!==null&&!previous.current.has(p.id)&&fresh<4
-            return <div key={p.id} className={'u092-tile paper-row'+(show?' new':'')} style={show?stagger(fresh++):undefined}
+            return <div key={p.id} id={'paper-'+p.id} tabIndex={-1} className={'u092-tile paper-row'+(show?' new':'')} style={show?stagger(fresh++):undefined}
               onAnimationEnd={e=>{if(e.target===e.currentTarget)e.currentTarget.classList.remove('new')}}>{children(p)}</div>
           })}
         </div>}

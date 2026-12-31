@@ -86,7 +86,7 @@ try {
               'Content-Type': type,
               'Cache-Control': name.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'private, no-cache',
               'X-Content-Type-Options': 'nosniff',
-              'Content-Security-Policy': "default-src 'self'; connect-src 'self' http://127.0.0.1:*; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'"
+              'Content-Security-Policy': "default-src 'self'; connect-src 'self' http://127.0.0.1:* https://api.deepseek.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'"
             };
             return new Response(request.method === 'HEAD' ? null : Uint8Array.from(atob(body), c => c.charCodeAt(0)), { headers });
           }, () => ${JSON.stringify(panel)});

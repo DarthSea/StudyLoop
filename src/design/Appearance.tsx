@@ -2,7 +2,11 @@ import {useCallback,useEffect,useLayoutEffect,useState} from 'react'
 import {Check} from 'lucide-react'
 import {account} from '../storage'
 
-const colors=[{id:'jade',label:'青岚',hint:'青绿色'},{id:'violet',label:'紫藤',hint:'紫色'}] as const
+const colors=[
+  {id:'neutral',label:'黑白灰',hint:'钛银灰阶'},
+  {id:'white',label:'白色',hint:'纯白纸面'},
+  {id:'black',label:'黑色',hint:'深碳夜色'}
+] as const
 export type Color=(typeof colors)[number]['id']
 export type PaletteProps={palette:Color;choose:(id:Color)=>void}
 export type Appearance=PaletteProps & {scene:boolean;illustrate:(on:boolean)=>void}
@@ -11,23 +15,29 @@ export type Appearance=PaletteProps & {scene:boolean;illustrate:(on:boolean)=>vo
 function preference(key:string){
   try{return localStorage.getItem(key)}catch{return null}
 }
+function readPalette(key:string):Color{
+  const stored=preference(key)
+  return stored==='white'||stored==='black'?stored:'neutral'
+}
 function remember(key:string,value:string){
   try{localStorage.setItem(key,value)}catch{ /* The host may restrict browser storage. */ }
 }
 export function useAppearance(theme:'light'|'dark'|'system'='system'){
   const key='studyloop-appearance:'+ (account || 'local') + ':'
   const paletteKey=key+'palette', sceneKey=key+'scene'
-  const [palette,setPalette]=useState<Color>(()=>preference(paletteKey)==='jade'?'jade':'violet')
+  const [palette,setPalette]=useState<Color>(()=>readPalette(paletteKey))
   const [scene,setScene]=useState(()=>preference(sceneKey)!=='plain')
   const [systemDark,setSystemDark]=useState(()=>matchMedia('(prefers-color-scheme:dark)').matches)
-  const dark=theme==='dark'||(theme==='system'&&systemDark)
+  const dark=palette==='black'?theme!=='light'
+    :palette==='white'?theme==='dark'
+    :theme==='dark'||(theme==='system'&&systemDark)
   const choose=useCallback((next:Color)=>{setPalette(next);remember(paletteKey,next)},[paletteKey])
   const illustrate=useCallback((on:boolean)=>{setScene(on);remember(sceneKey,on?'lake':'plain')},[sceneKey])
   useEffect(()=>{
     const media=matchMedia('(prefers-color-scheme:dark)')
     const update=()=>setSystemDark(media.matches)
     const sync=(event:StorageEvent)=>{
-      if(event.key===paletteKey||event.key===null)setPalette(preference(paletteKey)==='jade'?'jade':'violet')
+      if(event.key===paletteKey||event.key===null)setPalette(readPalette(paletteKey))
       if(event.key===sceneKey||event.key===null)setScene(preference(sceneKey)!=='plain')
     }
     update()
@@ -40,11 +50,7 @@ export function useAppearance(theme:'light'|'dark'|'system'='system'){
     root.dataset.look='mist'
     root.dataset.palette=palette
     root.dataset.theme=theme
-    const icon=document.querySelector<HTMLLinkElement>('link[rel="icon"]')
-    if(icon){
-      const file=palette==='violet'?'./favicon.svg':'./jade.svg'
-      if(icon.getAttribute('href')!==file)icon.setAttribute('href',file)
-    }
+    root.dataset.scheme=dark?'dark':'light'
     const bar=document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
     if(bar)bar.content=getComputedStyle(root).backgroundColor
   },[theme,palette,dark])
@@ -63,7 +69,7 @@ export function Swatches({palette,choose,full=false}:PaletteProps&{full?:boolean
 }
 export function Mark(){
   return <><svg className="loop-symbol" width="43" height="37" viewBox="0 0 46 40" fill="none" aria-hidden="true">
-    <path d="M22.7 18.9C17 11 14.2 8.4 9.6 9.8c-6.9 2.1-8.3 13-2 17.3 4.4 3 9.9 1 15.1-8.2C28.3 9.4 33 7.2 38 10.4c6.3 4.2 5.5 14.6-1 17.3-5.1 2.1-8.5-.3-14.3-8.8Z" stroke="var(--primary)" strokeWidth="5.6"/>
-    <path d="M7.6 27.1c4.4 3 9.9 1 15.1-8.2C28.3 9.4 33 7.2 38 10.4" stroke="var(--loop-tip)" strokeLinecap="round" strokeWidth="5.6"/>
+    <path d="M23 20 13 10H4v20h9L33 10h9v20h-9l-6-6" stroke="var(--primary)" strokeWidth="5" strokeLinejoin="bevel"/>
+    <path d="M13 30 33 10" stroke="var(--loop-tip)" strokeWidth="5"/>
   </svg><span>StudyLoop</span></>
 }

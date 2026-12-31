@@ -5,7 +5,7 @@ import {usePlanProgress} from './learning/client'
 import { createRoot } from 'react-dom/client'
 import { ArrowDownToLine, ArrowLeft, BookOpen, ChartNoAxesCombined, ChevronRight, Pin, PinOff, CircleHelp, CloudDownload, HardDrive, Infinity as Loop, FileCheck2, Import, LayoutDashboard, PanelLeft, Moon, NotebookPen, Settings, Sun, X, Search } from 'lucide-react'
 import { context, type Apply } from './context'
-import { formatError, type State } from './model'
+import { allFilters, formatError, type State } from './model'
 import { loadState, selectLibrary, subscribe, updateState } from './storage'
 import { useDesktop } from './desktop'
 import { AnalysisPage, BatchPage } from './dashboard'
@@ -17,7 +17,7 @@ import { Palette, mac } from './design/Palette'
 import { Popup } from './design/Popup'
 import { WrongsPage, initialBook } from './wrongBook'
 import { LibraryPage } from './library'
-import { ImportPage } from './import'
+import { ImportPage, type ImportDraft } from './import'
 import { AttemptPage, expireAttempts, PrintPage } from './attempt'
 import { ResultsPage, ReviewPage } from './results'
 import { ProtocolPage, SettingsPage } from './settings'
@@ -25,7 +25,7 @@ import { ChatImports, hosted, useCloudSync } from './cloud'
 import { Empty, Notice } from './ui'
 import { useReviewFeed, restoreAttempt, sendForReview } from './review'
 import { acceptPaper, PanelHome } from './panel'
-import { inPanel, inkDemo, panelVersion, reviewDemo } from './reviewProtocol'
+import { directAi, inPanel, inkDemo, panelVersion, reviewDemo } from './reviewProtocol'
 import { launcher } from './bridge'
 import './style.css'
 import './v3.css'
@@ -62,6 +62,7 @@ const groups = [
     {path:'analysis',name:'学习分析',icon:ChartNoAxesCombined},
   ]},{title:'管理',links:[
     {path:'import',name:'题目导入',icon:Import},
+    ...(directAi?[{path:'import?tab=ai',name:'AI 出题与拍题',icon:FileCheck2}]:[]),
     ...(hosted?[{path:'cloud',name:'聊天导入',icon:CloudDownload}]:[]),
     {path:'batch',name:'批量导出',icon:ArrowDownToLine},
     {path:'protocol',name:'AI 对接协议',icon:CircleHelp},
@@ -93,6 +94,18 @@ function App() {
   }, [today])
   const [route, setRoute] = useState(currentRoute)
   const [book,setBook] = useState(initialBook)
+  const importDraft=useRef<ImportDraft|undefined>(undefined)
+  const [returnToImport,setReturnToImport]=useState('')
+  useEffect(()=>{
+    if(route.split('?')[0]==='import')setReturnToImport(route)
+    else if(route!=='settings' && route!=='protocol'){
+      importDraft.current=undefined
+      setReturnToImport('')
+    }
+  },[route])
+  const [analysis,setAnalysis] = useState(allFilters)
+  const [results,setResults] = useState({subject:'', status:'', anchor:''})
+  const [gradingDrafts]=useState(()=>new Map<string,string>())
   const [menu, setMenu] = useState(false)
   useEffect(()=>{
     if (menu && focusSidebar) {
@@ -131,9 +144,10 @@ function App() {
     window.addEventListener('keydown',close)
     return ()=>{cancelHover();window.removeEventListener('keydown',close)}
   },[menu,docked])
-  const {notify:toast,region}=useNotifications(Boolean(state))
+  const {notify:toast,region}=useNotifications(Boolean(state),current==='review'||current==='attempt')
   usePlanProgress(state,toast)
   const go = useCallback((path: string) => {
+    setSearch(false)
     setRoute(path)
     location.hash = path
     setMenu(false)
@@ -167,10 +181,17 @@ function App() {
     return subscribe(() => void loadState(false).then(setState).catch(error => toast(formatError(error), true)))
   }, [toast])
   useEffect(() => {
-    const navigate = () => { setRoute(currentRoute()); setMenu(false); setSearch(false); window.scrollTo({ top: 0 }) }
+    const navigate = () => {
+      const next=currentRoute()
+      // go() already reset the scroll before mounting the destination. A later hashchange
+      // must not undo the new page's row focus, or its restored scroll position.
+      if (next!==route) { setRoute(next); window.scrollTo({top:0}) }
+      setMenu(false)
+      setSearch(false)
+    }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
-  }, [])
+  }, [route])
   useEffect(() => {
     if (!state || route.startsWith('review/') || route.startsWith('attempt/') || route.startsWith('print/')) return
     const shortcut=(e:KeyboardEvent)=>{
@@ -215,7 +236,7 @@ function App() {
     print: 'results',
     review: 'wrongs',
   }
-  const active = activePages[page] ?? page
+  const active = page==='import' && directAi && params.get('tab')==='ai'?'import?tab=ai':activePages[page] ?? page
   const missing = <Empty title="没有找到这条记录" text="可以返回题库或成绩页面。"><button className="btn" onClick={() => go('home')}><ArrowLeft size={16} />返回首页</button></Empty>
   let content: ReactNode
   switch (page) {
@@ -225,23 +246,35 @@ function App() {
     case 'materials': content = hosted&&Materials?<Suspense fallback={<p>正在打开资料库…</p>}><Materials key={route} focus={first} position={Number(second)||1}/></Suspense>:missing;break
     case 'tasks': content = hosted&&Planner?<Suspense fallback={<p>正在打开学习清单…</p>}><Planner key={route} focus={first}/></Suspense>:missing;break
     case 'records': content=hosted&&Records?<Suspense fallback={<p>正在打开学习记录…</p>}><Records key={route} sync={review.sync}/></Suspense>:missing;break
-    case 'library': content = <LibraryPage initialSubject={first} initialPaper={params.get('paper')} key={route} />; break
-    case 'import': content = <ImportPage params={params} key={route} />; break
+    case 'library': content = <LibraryPage initialSubject={first} initialPaper={params.get('paper')} focusPaper={params.get('focus')} key={route} />; break
+    case 'import': content = <ImportPage session={importDraft} params={params} key={[params.get('edit'),params.get('section')].join('/')}
+      selectTab={tab=>{
+        const target=new URLSearchParams(params)
+        target.set('tab',tab)
+        const path='import?'+target
+        history.replaceState(history.state,'','#'+path)
+        setRoute(path)
+      }}/>; break
     case 'cloud': content = hosted ? <ChatImports {...cloudSync} desktop={desktop} /> : missing; break
-    case 'attempt': content = attempt ? <AttemptPage attempt={attempt} key={attempt.id} /> : missing; break
+    case 'attempt': content = attempt ? <AttemptPage attempt={attempt} fromResults={params.get('from')==='results'} key={attempt.id} /> : missing; break
     case 'print': content = attempt?.submittedAt ? <PrintPage attempt={attempt} key={attempt.id} /> : missing; break
-    case 'results': content = <ResultsPage key={route} attemptId={first} tab={params.get('tab') ?? ''} chosenGrade={params.get('grading') ?? undefined}/>; break
+    case 'results': content = <ResultsPage drafts={gradingDrafts} filters={results} update={setResults} key={route} attemptId={first} tab={params.get('tab') ?? ''} chosenGrade={params.get('grading') ?? undefined}/>; break
     case 'wrongs': content = <WrongsPage book={book} setBook={setBook}/>; break
     case 'review': content = attempt?.submittedAt && question ? <ReviewPage attempt={attempt} question={question} chosenGrade={params.get('grading') ?? undefined}
       scope={params.get('scope')} queue={book.current?.attemptId===first?book.current.questions:undefined} key={route} /> : missing; break
-    case 'analysis': content = <AnalysisPage />; break
-    case 'batch': content = <BatchPage initialMode={params.get('mode')} key={route} />; break
+    case 'analysis': content = <AnalysisPage filter={analysis} setFilter={setAnalysis} />; break
+    case 'batch': {
+      const mode=params.get('mode')
+      content = <BatchPage initialMode={mode} key={route} initialFilter={mode==='wrong'?book.filter:mode==='stats'?analysis:allFilters}
+        initialSearch={mode==='wrong'?book.search:''}/>
+      break
+    }
     case 'protocol': content = <ProtocolPage />; break
     case 'settings': content = <SettingsPage appearance={appearance} />; break
     default: content = missing
   }
-  const theme = appearance.dark
-  const toggleTheme=()=>void apply(s=>({...s,theme:theme?'light':'dark'})).catch(e=>toast(formatError(e),true))
+  const {dark} = appearance
+  const toggleTheme=()=>void apply(s=>({...s,theme:dark?'light':'dark'})).catch(e=>toast(formatError(e),true))
   const writing = page === 'attempt' && attempt && !attempt.submittedAt
   const compact = page==='attempt' || page==='review' || page==='print'||page==='atlas'
   const visible = menu || docked
@@ -279,7 +312,7 @@ function App() {
         <header className="topbar">
           <div className="breadcrumbs">
             <button className="icon mobile-menu" id="show-sidebar" aria-controls="navigation" aria-expanded={visible} aria-label="打开侧栏" onClick={e=>{cancelHover();setMenu(true);setFocusSidebar(e.detail===0)}}><PanelLeft size={19}/></button>
-            {docked?<div className="room-crumb"><a href="#home">个人空间</a><span>/</span><strong>{index.find(x=>x.path===page)?.name}</strong></div>:<a className="wordmark" href={inkDemo ? location.pathname : '#'+home} title={inkDemo?'退出试写':'StudyLoop'}>{mark}</a>}
+            {docked?<div className="room-crumb"><a href="#home">个人空间</a><span>/</span><strong>{index.find(x=>x.path===active)?.name}</strong></div>:<a className="wordmark" href={inkDemo ? location.pathname : '#'+home} title={inkDemo?'退出试写':'StudyLoop'}>{mark}</a>}
             {inkDemo && <a className="exit-trial" href={location.pathname}>退出试写</a>}
             {page==='atlas'&&<a className="atlas-word" href="#atlas">知识图谱</a>}
             {atlasPreview&&<small className="atlas-tag">本机预览 · 合成样本</small>}
@@ -294,7 +327,7 @@ function App() {
             {!compact&&<button className="find-trigger" aria-label="搜索试卷" onClick={()=>setSearch(true)}><Search size={16}/><span>搜索试卷</span><kbd>{mac?'⌘ K':'Ctrl K'}</kbd></button>}
             <Swatches palette={appearance.palette} choose={appearance.choose}/>
             {(!compact||page==='atlas')&&!inPanel&&<LightMode/>}
-            <button className="icon theme-switch" aria-label="切换浅色或深色模式" title={theme?'切换到白天模式':'切换到夜晚模式'} onClick={toggleTheme}>{theme?<Sun size={19}/>:<Moon size={18}/>}</button>
+            <button className="icon theme-switch" aria-label="切换浅色或深色模式" title={dark?'切换到白天模式':'切换到夜晚模式'} onClick={toggleTheme}>{dark?<Sun size={19}/>:<Moon size={18}/>}</button>
             {!writing&&<a className="icon pref-link" href="#settings" title="个人工作区设置" aria-label="个人工作区设置"><Settings size={18}/></a>}
             {writing&&<div id="exam-controls"/>}
           </div>
@@ -302,6 +335,7 @@ function App() {
         <main className="main-content" id="main">
           {outdated && !writing && <p className="sync-issue">面板已有新版。请关闭旧面板，在原聊天重新打开 StudyLoop。已保存的答卷无需重交。</p>}
           {review.issue && !writing && <div className="sync-issue"><span>批改同步暂不可用 · {review.issue}</span><button className="text-button" onClick={()=>void review.sync()}>重试</button></div>}
+          {(page==='settings'||page==='protocol') && returnToImport && <button className="text-button back" onClick={()=>go(returnToImport)}><ArrowLeft size={15}/>返回导入草稿</button>}
           {content}
         </main>
       </div>

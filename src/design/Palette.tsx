@@ -1,7 +1,9 @@
 // <!-- Lucian UX/UI Prompt #046 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#046 -->
 import {useRef,useEffect,useState,useLayoutEffect,useId,type CSSProperties} from 'react'
 import {useApp} from '../context'
-import {archivedPaper} from '../model'
+import {directAi,onSite} from '../reviewProtocol'
+import {useReadings} from '../studio/Progress'
+import {archivedPaper,latestGrade} from '../model'
 import {Cover} from './Shelf'
 
 const icons={
@@ -14,6 +16,7 @@ export const mac=/Mac|iPhone|iPad/.test(navigator.platform||'')
 export function Palette({close,toggle}:{close:()=>void;toggle:()=>void}) {
   const {state,go}=useApp()
   const id=useId()
+  const readings=useReadings(state)
   const input=useRef<HTMLInputElement>(null)
   const body=useRef<HTMLDivElement>(null)
   const list=useRef<HTMLUListElement>(null)
@@ -26,16 +29,19 @@ export function Palette({close,toggle}:{close:()=>void;toggle:()=>void}) {
   const reduce=()=>matchMedia('(prefers-reduced-motion:reduce)').matches
   const commands:{g:string;n:string;ic:keyof typeof icons;k?:string;subject?:string;run:()=>void}[]=[
     ...state.papers.filter(p=>!archivedPaper(state,p)).sort((a,b)=>Number(a.demo)-Number(b.demo)||b.updatedAt.localeCompare(a.updatedAt)).map(p=>{
-      const a=state.attempts.findLast(a=>a.examId===p.id&&!a.submittedAt&&!a.retryOf)
-      return {g:'试卷',n:p.title,ic:'doc' as const,k:a?'继续':undefined,
+      const {draft:a,record}=readings.get(p.id)??{}
+      return {g:'试卷',n:p.title,ic:'doc' as const,k:a?'继续':record?latestGrade(state,record.id)?'查看成绩':'前往批改':'开始作答',
         subject:p.subjectId,
-        run:()=>go(a?'attempt/'+a.id:'library/'+p.subjectId+'?paper='+p.id)}
+        run:()=>go(a?'attempt/'+a.id:record?'results/'+record.id:'library/'+p.subjectId+'?paper='+p.id)}
     }),
-    ...(import.meta.env.MODE==='hosted'?[
+    ...(onSite?[
       {g:'快捷操作',n:'打开今日任务',ic:'doc' as const,run:()=>go('tasks')},
+      {g:'快捷操作',n:'知识图谱',ic:'doc' as const,run:()=>go('atlas')},
       {g:'快捷操作',n:'查看资料库',ic:'doc' as const,run:()=>go('materials')},
       {g:'快捷操作',n:'打开学习记录',ic:'doc' as const,run:()=>go('records')},
     ]:[]),
+    ...(directAi?[{g:'快捷操作',n:'AI 出题与拍题',ic:'plus' as const,run:()=>go('import?tab=ai')}]:[]),
+    {g:'快捷操作',n:'成绩与批改',ic:'doc',run:()=>go('results')},
     {g:'快捷操作',n:'导入试卷',ic:'plus',run:()=>go('import')},
     {g:'快捷操作',n:'切换深浅色',ic:'moon',run:toggle},
     {g:'快捷操作',n:'打开错题本',ic:'doc',run:()=>go('wrongs')},
@@ -80,7 +86,7 @@ export function Palette({close,toggle}:{close:()=>void;toggle:()=>void}) {
     if(!c||done)return
     setAct(index)
     if(!reduce())list.current?.querySelectorAll<HTMLElement>('.u046-op')[index]?.animate(
-      [{transform:'scale(.97)'},{transform:'none'}],{duration:260,easing:'ease-out'})
+      [{transform:'scale(.97)'},{transform:'none'}],{duration:160,easing:'cubic-bezier(.16,1,.3,1)'})
     setDone(c.n)
     c.run()
     clearTimeout(timer.current)

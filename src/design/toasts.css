@@ -5,7 +5,7 @@
 .study-feedback .u435-rg{height:0}
 .study-feedback .u435-t{min-height:56px;height:auto;padding-block:11px;pointer-events:auto}
 .study-feedback .u435-tx b{white-space:normal;overflow-wrap:anywhere;overflow:auto;max-height:22dvh}
-.study-feedback .u435-t.is-error{--ux-mint:var(--rose-text)}
+.study-feedback .u435-t.is-error{--ux-mint:var(--error)}
 .study-feedback .u435-t.is-error .u435-ic path{stroke-dasharray:none}
 .study-feedback .u435-x{width:32px;height:32px}
 .mist:is(.writing,.reviewing) .study-feedback{bottom:calc(49px + env(safe-area-inset-bottom))}

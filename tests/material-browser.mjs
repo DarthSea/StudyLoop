@@ -95,6 +95,8 @@ test('正式导航上传三种原件、检索原文、引用与组卷、导出�
     await p.goto(url+'/'+hash)
     await p.locator('.reader.loaded').waitFor()
     await click(p,'删除资料');await click(p,'确认删除')
+    // Deleting the open file returns to the collection. Reopen a remaining original.
+    await p.locator('.file-row').filter({hasText:'二叉树遍历专题'}).click()
     await p.locator('.word-sheet').waitFor()
     assert.equal(db.files.size,2)
     await p.reload()

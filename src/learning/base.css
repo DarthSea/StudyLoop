@@ -1,26 +1,27 @@
 .mist:is([data-page=tasks],[data-page=materials],[data-page=records]) .main-content:not(.writing *,.reviewing *){max-width:none;display:block;padding:0 0 32px}
 @scope (.learning){
 .lab{font-size:16px;line-height:1.6}
-.lab .icon:hover,.lab .icon[aria-pressed=true],.lab .btn.subtle,.lab .pill{background:var(--select);color:var(--primary)}
+.lab .icon:hover,.lab .icon[aria-pressed=true]{background:var(--select);color:var(--link)}
+.lab .btn.subtle{background:var(--soft);color:var(--text)}
 .lab :is(.field,.filter-fields) select{appearance:none;padding-right:31px!important;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='none' stroke='%2388839A' stroke-width='1.6' d='m3 6 5 5 5-5'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 9px center!important;background-size:15px!important}
-.lab .plan-item .task-bottom .btn{color:var(--primary);background:var(--select)}
+.lab .plan-item .task-bottom .btn{color:var(--text);background:var(--surface);border-color:var(--line)}
 .title-row,.bar,.inline-intro,.source-title,.btn,.text-link,.icon,.pill,.seg,.detail,.detail>span{display:flex;align-items:center}
 h1,h2,h3,b,strong,p,small,.filename{overflow-wrap:anywhere}
 h1,h2,h3{line-height:1.45}
 h2,h3{display:flex;gap:9px;align-items:center}
-h2{font-size:18px;font-weight:700}
-h2>svg,h3>svg,.source-title>svg{color:var(--primary);flex:none}
+h2{font-size:18px;font-weight:600}
+h2>svg,h3>svg,.source-title>svg{color:var(--text);flex:none}
 h2>span{color:var(--dim);font-size:14px;font-weight:500}
 h3{font-size:16px}
 small,.detail{color:var(--muted);font-size:12.5px;line-height:1.7}
 button,textarea,input,select{font:inherit;color:inherit;line-height:inherit}
 input,button,textarea,select{margin:0;accent-color:var(--primary);min-width:0}
-button{background:none;cursor:pointer;padding:0;border:none;-webkit-tap-highlight-color:transparent;transition:background .17s,color .17s}
+button{background:none;cursor:pointer;padding:0;border:none;-webkit-tap-highlight-color:transparent;transition:background 160ms var(--ux-ease),color 160ms var(--ux-ease)}
 button:not(:disabled):active{transform:translateY(1px)}
 button:disabled,input:disabled,select:disabled{opacity:.52;cursor:default}
 :focus-visible{outline:2px solid var(--primary);outline-offset:3px}
 :is(button,label,summary):not(:disabled){touch-action:manipulation}
-summary{cursor:pointer;color:var(--primary);font-size:13px}
+summary{cursor:pointer;color:var(--text);font-size:13px}
 button svg,.detail svg{flex:none}
 
 
@@ -32,26 +33,24 @@ button svg,.detail svg{flex:none}
 
 
 .tools{gap:2px}
-.lab .icon{justify-content:center;min-width:32px;width:32px;height:32px;border-radius:8px;color:var(--muted)}
+.lab .icon{justify-content:center;min-width:32px;width:32px;height:32px;border-radius:4px;color:var(--muted)}
 .lab .icon[aria-pressed=true]{color:var(--primary)}
-.lab .icon.danger:hover{color:var(--rose-text);background:var(--rose-bg)}
+.lab .icon.danger:hover{color:var(--error);background:var(--error-bg)}
 .lab .btn,.seg button,.lab .chip{font-size:13px;font-weight:550;line-height:1.35}
-.lab .btn{display:inline-flex;justify-content:center;gap:7px;cursor:pointer;padding:8px 14px;min-height:37px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);white-space:nowrap}
+.lab .btn{display:inline-flex;justify-content:center;gap:7px;cursor:pointer;padding:8px 14px;min-height:37px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--text);white-space:nowrap}
 .lab .btn.subtle{border-color:transparent}
 .lab .btn:hover:not(:disabled){color:var(--primary);border-color:var(--primary);background:var(--soft)}
 .lab .btn.primary,.lab .send{border-color:transparent;background:var(--primary);color:var(--primary-fg)}
 .lab .btn.primary:hover:not(:disabled),.lab .send:hover:not(:disabled){background:var(--primary-hover);color:var(--primary-fg)}
-.lab .btn.delete{color:#fff;background:#ab3646;border-color:transparent}
-.lab .btn.delete:hover{background:#902837;color:white;border-color:transparent}
+.lab .btn.delete{color:#fff;background:var(--delete);border-color:transparent}
+.lab .btn.delete:hover{background:var(--delete-hover);color:white;border-color:transparent}
 .lab .btn:disabled{cursor:default}
-.lab .text-link{font-size:13px;color:var(--primary);font-weight:550;gap:5px;min-height:26px;line-height:1.5}
+.lab .text-link{font-size:13px;color:var(--link);font-weight:550;gap:5px;min-height:26px;line-height:1.5}
 .text-link:hover:not(:disabled){text-decoration:underline;text-underline-offset:4px}
 .lab .heading-scene{min-height:187px;justify-content:space-between;gap:18px;padding-block:34px}
-.heading-scene .panorama{bottom:-25px}
-.heading-scene .lake{width:clamp(780px,78vw,1350px)}
-.lab .heading-scene h1{font-size:34px;font-family:var(--book-font);margin:7px 0 6px;letter-spacing:.02em}
+.lab .heading-scene h1{font-size:34px;font-family:var(--book-font);margin:7px 0 6px;letter-spacing:0}
 .intro-lab p{color:var(--muted);font-size:14px}
-.heading-scene .btn.primary{align-self:center;min-height:42px;padding-inline:18px;font-size:14px;box-shadow:0 2px 8px -4px var(--ux-shadow-strong)}
+.heading-scene .btn.primary{align-self:center;min-height:42px;padding-inline:18px;font-size:14px}
 .lab .card{min-width:0;padding:22px 24px;background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);box-shadow:var(--paper-shadow)}
 .plan-grid,.material-grid,.record-grid{display:grid;align-items:start;gap:22px;margin-inline:var(--inset);position:relative}
 
@@ -60,24 +59,22 @@ button svg,.detail svg{flex:none}
 .bar{gap:10px;flex-wrap:wrap}
 .bar.right{justify-content:flex-end;margin-top:18px}
 .stack>.bar.right{margin-top:3px}
-.seg{width:max-content;max-width:100%;padding:4px;border-radius:10px;gap:3px;background:var(--soft)}
-.seg button{padding:7px 13px;color:var(--muted);border-radius:7px;white-space:nowrap}
+.seg{width:max-content;max-width:100%;padding:4px;border-radius:4px;gap:3px;background:var(--soft)}
+.seg button{padding:7px 13px;color:var(--muted);border-radius:4px;white-space:nowrap}
 .seg button[aria-pressed=true]{color:var(--primary);background:var(--surface);box-shadow:0 1px 4px var(--ux-shadow)}
 .seg button span{font-size:12px;padding-left:2px;opacity:.85}
-.pill{display:inline-flex;white-space:nowrap;border-radius:6px;font-weight:550;font-size:12px;line-height:1.45;padding:4px 8px}
-.pill.green{color:var(--teal-text);background:var(--teal-bg)}
-.pill.amber{color:var(--amber-text);background:var(--amber-bg)}
-.soft,.choices label,.bot-message,.proposal{padding:15px 17px;background:var(--soft);border-radius:10px}
+.pill{display:inline-flex;white-space:nowrap;border-radius:2px;font-weight:550;font-size:12px;line-height:1.45;padding:4px 8px}
+.soft,.choices label,.bot-message,.proposal{padding:15px 17px;background:var(--soft);border-radius:4px}
 .empty{display:grid;justify-items:center;align-content:center;text-align:center;color:var(--muted);min-height:190px;gap:8px;padding:18px}
 .empty>svg{color:var(--dim)}
-.error{font-size:13px;color:var(--rose-text)!important}
+.error{font-size:13px;color:var(--error)!important}
 .lab .ux{word-break:normal}
 .lab .detail{gap:14px;flex-wrap:wrap;row-gap:4px}
 .detail>span{gap:5px}
-.field{font-size:13px;font-weight:600;display:flex;gap:7px;flex-direction:column;min-width:0}
+.field{font-size:13px;font-weight:580;display:flex;gap:7px;flex-direction:column;min-width:0}
 .field-pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .lab .field :is(input,select,textarea),.lab .filter-fields select,.search,.compose,.lab .field .field-button{
-  border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font-size:14px;font-weight:400;
+  border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--text);font-size:14px;font-weight:400;
   padding:8px 11px;line-height:1.5;min-height:40px;width:100%;outline-offset:0
 }
 .lab .field .field-button{justify-content:flex-start}
@@ -87,16 +84,16 @@ button svg,.detail svg{flex:none}
 :is(input,textarea)::placeholder{color:var(--dim);opacity:.93}
 .lab .field :is(input,select,textarea):focus,.search:focus-within,.compose:focus-within{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--select)}
 .lab .field textarea[readonly]{background:var(--soft)}
-.lab-dialog{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:18px;padding:0;width:min(504px,calc(100vw - 28px));max-width:none;max-height:90dvh;scrollbar-width:thin;box-shadow:0 15px 60px var(--ux-shadow-strong)}
+.lab-dialog{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:6px;padding:0;width:min(504px,calc(100vw - 28px));max-width:none;max-height:90dvh;scrollbar-width:thin;box-shadow:0 15px 60px var(--ux-shadow-strong)}
 .lab-dialog.wide{width:min(620px,calc(100vw - 28px))}
-.lab-dialog::backdrop{background:light-dark(#21173255,#04040cad);backdrop-filter:blur(3px)}
+.lab-dialog::backdrop{background:light-dark(#23232355,#070707ad);backdrop-filter:blur(3px)}
 .dialog-heading{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:18px 23px 15px;background:var(--surface);border-bottom:1px solid var(--border)}
 .dialog-heading h2{font-size:18px}
 .dialog-body{padding:21px 23px 24px}
 .inline-intro,.source-title{gap:13px}
 .inline-intro p,.source-title p{font-size:13px;color:var(--muted);margin-top:3px}
 .inline-intro .pill{margin-left:auto}
-.eyebrow{color:var(--primary);font-size:13px;margin:22px 0 7px;font-weight:600}
+.eyebrow{color:var(--text);font-size:13px;margin:22px 0 7px;font-weight:580}
 .choices{display:grid;gap:9px;margin:15px 0}
 .choices label,.verify{display:flex;gap:10px;align-items:center;cursor:pointer}
 .choices label{padding:12px 15px;background:var(--surface);border:1px solid var(--border)}
@@ -105,15 +102,15 @@ button svg,.detail svg{flex:none}
 .choices .u433-rd:after{width:8px;height:8px}
 .choices .u433-row .u433-in{pointer-events:auto;inset:0;width:100%;height:100%;cursor:pointer;z-index:1}
 .choices .u433-row:has(:focus-visible){outline:2px solid var(--primary);outline-offset:2px}
-.choices label.on{background:var(--select);color:var(--primary);border-color:var(--primary)}
+.choices label.on{background:var(--soft);color:var(--text);border-color:var(--primary)}
 .choices input,.verify input{width:17px;height:17px;flex:none}
-.result-heading{gap:9px;color:var(--teal-text);font-size:20px;font-weight:700;margin:18px 0 5px}
+.result-heading{gap:9px;color:var(--text);font-size:20px;font-weight:580;margin:18px 0 5px}
 .summary-row{border-top:1px solid var(--border);padding:15px 0 0;margin-top:15px}
 .summary-row p{color:var(--muted);font-size:13.5px;margin-top:4px}
 .lab .u431,.lab .u432,.lab .u472{width:100%;height:auto}
 .lab .u431{padding:3px 0}
-.lab .u431-c{max-width:100%;border-radius:14px}
-.lab .u432-dz{height:182px;width:100%;border-radius:14px}
+.lab .u431-c{max-width:100%;border-radius:4px}
+.lab .u432-dz{height:182px;width:100%;border-radius:4px}
 .lab .u432-up{max-width:100%}
 .lab .u432-nm{max-width:92%}
 .lab .u432-live,.lab .u431-live{margin:0}
@@ -131,13 +128,11 @@ button svg,.detail svg{flex:none}
 
 
   .lab .heading-scene{min-height:164px;padding-block:25px}
-  .heading-scene .lake{height:100%;width:84%}
 }
 @media(max-width:800px){
   .plan-grid,.material-grid,.record-grid{grid-template-columns:minmax(0,1fr)!important}
   .lab .heading-scene h1{font-size:29px}
   .intro-lab p{font-size:13px;max-width:340px}
-  .lab .heading-scene .panorama::after{background:linear-gradient(90deg,var(--sky),color-mix(in srgb,var(--sky) 70%,transparent) 34%,transparent 98%)}
 }
 @media(max-width:610px){
 
@@ -160,12 +155,11 @@ button svg,.detail svg{flex:none}
   .lab .heading-scene h1{font-size:26px;margin:5px 0}
   .lab .heading-scene p{font-size:12.5px;line-height:1.65}
   .heading-scene .btn.primary{align-self:flex-end;font-size:13px;min-height:36px;padding-inline:11px;gap:5px;margin-bottom:6px}
-  .heading-scene .lake{width:100%;height:100%;right:-60px;bottom:0}
-  .lab .card{padding:17px 15px;border-radius:12px}
+  .lab .card{padding:17px 15px;border-radius:4px}
   .lab .u014-head b,h2,.dialog-heading h2{font-size:17px}
 
   .dialog-body,.dialog-heading{padding:15px}
-  .lab-dialog{border-radius:14px;max-height:93dvh}
+  .lab-dialog{border-radius:6px;max-height:93dvh}
   .stack{gap:14px}
   .field-pair{gap:9px}
   .seg button{padding:7px 11px}
@@ -193,26 +187,25 @@ button svg,.detail svg{flex:none}
 .planner .u014-sub{font-size:13px;margin-top:3px}
 .planner .u014-head .bg{stroke:var(--hover)}
 .planner .u014-head .fg{stroke:var(--primary)}
-.planner.is-all .u014-head .fg{stroke:var(--teal-text)}
-.planner .u014-done{background:var(--teal-text);color:var(--teal-bg)}
+.planner.is-all .u014-head .fg{stroke:var(--teal-dot)}
+.planner .u014-done{background:var(--teal-text);color:var(--surface)}
 .planner .seg{margin-bottom:16px}
 .plan-item{display:block;padding:12px 0 14px;border-top:1px solid var(--border);position:relative}
 .task-main,.task-bottom{display:flex;align-items:center;gap:12px}
 .plan-item .u014-row{padding:0;gap:12px;flex:1;border:none;min-width:0;min-height:32px}
 .plan-item .u014-row .u014-in{width:26px;height:26px;left:0;top:50%;transform:translateY(-50%);opacity:0;pointer-events:auto;z-index:1;cursor:pointer}
-.plan-item .u014-box::before{background:linear-gradient(140deg,var(--loop-tip),light-dark(var(--primary),var(--primary-fg)))}
+.plan-item .u014-box::before{background:var(--primary)}
 .plan-item .u014-box svg{stroke:white}
-.plan-item .u014-t{font-weight:650;font-size:15.5px;letter-spacing:0;overflow-wrap:anywhere}
+.plan-item .u014-t{font-weight:600;font-size:15.5px;letter-spacing:0;overflow-wrap:anywhere}
 .plan-item .u014-t::after{height:1.5px}
-.plan-item .u014-tag{margin-left:2px;font-size:11.5px;line-height:17px;padding:2px 7px;border-radius:6px;font-weight:550;background:color-mix(in srgb,var(--k) 10%,transparent)}
-.plan-item .u014-in:checked~.u014-tag{opacity:.8}
+.plan-item .u014-tag{margin-left:2px;font-size:11.5px;line-height:17px;padding:2px 7px;border-radius:2px;font-weight:550}
 .task-main .icon{margin-left:auto}
 .task-bottom{margin:6px 1px 0 38px}
 .task-bottom .reduced-volume{width:32px}
 .task-info{min-width:0;flex:1}
 .task-bottom .detail{font-size:12.5px;color:var(--muted);line-height:1.65}
 .task-bottom .detail+.detail{margin-top:1px}
-.task-bottom .detail .text-link{font-size:12.5px;font-weight:500;color:var(--primary)}
+.task-bottom .detail .text-link{font-size:12.5px;font-weight:520;color:var(--link)}
 .task-bottom .detail .text-link:last-child{color:var(--muted)}
 .task-bottom>.btn{margin-left:auto;min-width:105px;min-height:35px;justify-content:space-between;font-size:13px;gap:9px;padding:7px 11px}
 .plan-item[data-done=true] .task-bottom>.btn{color:var(--muted)}
@@ -228,17 +221,17 @@ button svg,.detail svg{flex:none}
 .hint-title .reduced-volume{width:22px}
 .bot-message .text-link{font-size:12.5px}
 .suggestions{display:flex;gap:7px;flex-wrap:wrap}
-.lab .chip{font-size:12.5px;border-radius:16px;padding:6px 12px;min-height:31px;background:var(--surface);border:1px solid var(--line);color:var(--primary);font-weight:500}
+.lab .chip{font-size:12.5px;border-radius:2px;padding:6px 12px;min-height:31px;background:var(--surface);border:1px solid var(--line);color:var(--text);font-weight:520}
 .lab .chip:hover{border-color:var(--primary);background:var(--soft)}
 .lab .compose{position:relative;padding:10px 12px;min-height:86px}
 .lab .compose textarea{display:block;width:100%;font-size:13px;border:none;background:none;outline:0;padding:0 38px 0 0;resize:none}
-.lab .send{display:grid;place-items:center;border-radius:50%;width:30px;height:30px;position:absolute;right:9px;bottom:9px}
+.lab .send{display:grid;place-items:center;border-radius:4px;width:30px;height:30px;position:absolute;right:9px;bottom:9px}
 .compose+small{margin-top:-6px}
 .proposal{border:1px solid var(--line)}
 .proposal h3{margin-block:6px}
 .proposal .detail{display:flex;align-items:center;gap:6px;margin-top:5px}
-.conversation p{padding:7px 12px;background:var(--soft);border-radius:11px;max-width:89%;margin-top:6px}
-.conversation p:first-child{margin-left:auto;width:fit-content;background:var(--select);color:var(--primary)}
+.conversation p{padding:7px 12px;background:var(--soft);border-radius:4px;max-width:89%;margin-top:6px}
+.conversation p:first-child{margin-left:auto;width:fit-content;background:var(--soft);color:var(--text)}
 @media(min-width:801px) and (max-width:975px){
   .plan-grid{grid-template-columns:minmax(0,1.6fr) minmax(302px,1fr)}
   .task-bottom{margin-left:0;gap:8px}

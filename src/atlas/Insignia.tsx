@@ -1,4 +1,4 @@
-import {memo,useId} from 'react'
+import {memo} from 'react'
 import {Book} from '../design/Book'
 import type {Scope} from '../model'
 
@@ -123,32 +123,13 @@ function Diagram({mark}:{mark:Mark}){
 
 // The same seal travels from directory to diagram to reader.
 export const Insignia=memo(function Insignia({title,index,subject}:{title:string,index:number,subject?:Scope}){
-  const id=useId()
   if(subject)return <span className="at-book-plate"><Book subject={subject} ordinal={index} small/></span>
   const mark=selectMark(title,index)
   return <svg className="at-seal" viewBox="0 0 64 64" data-art={mark} focusable="false" aria-hidden="true"
     fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
-    <defs>
-      <linearGradient id={id} x2=".8" y2="1">
-        <stop stopColor="var(--stamp-paper)"/><stop offset="1" stopColor="var(--stamp-dye)"/>
-      </linearGradient>
-    </defs>
-    <circle cx="32" cy="32" r="31" strokeWidth=".9" strokeOpacity=".36" fill={'url(#'+id+')'}/>
+    <circle cx="32" cy="32" r="31" strokeWidth=".9" strokeOpacity=".36" fill="var(--stamp-paper)"/>
     <circle cx="32" cy="32" r="27.4" strokeWidth="1.2" strokeOpacity=".45" strokeDasharray=".7 3.4"/>
     <path d="M7 22a27 27 0 0 1 15-15M42 57a27 27 0 0 0 15-15" strokeWidth="1.4" strokeOpacity=".76"/>
     <Diagram mark={mark}/>
   </svg>
 })
-
-export function Rosette(){
-  return <svg className="at-rosette" viewBox="-164 -108 328 216" fill="none" stroke="currentColor" aria-hidden="true">
-    {[0,1,2,3,4,5].map(i=><ellipse key={i} rx={146+i*1.8} ry={79-i*2.4}
-      transform={'rotate('+(i-2.5)*3.5+')'} strokeOpacity=".16" strokeWidth=".65"/>)}
-    <ellipse rx="159" ry="90" strokeDasharray="1.6 5.8" strokeOpacity=".6" strokeWidth=".9"/>
-    {[0,180].map(d=><g key={d} transform={'rotate('+d+')'}>
-      <path d="M-31 -96Q0 -101 31 -96M-20 -92Q0 -95 20 -92" strokeWidth=".8"/>
-      <path d="M0 -105 4 -99 0 -93 -4 -99Z" fill="var(--at-gold)" stroke="none"/>
-      <circle cx="-36" cy="-95" r="1.7" fill="currentColor"/><circle cx="36" cy="-95" r="1.7" fill="currentColor"/>
-    </g>)}
-  </svg>
-}

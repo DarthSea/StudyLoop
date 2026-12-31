@@ -58,7 +58,7 @@ export function InkToolbar({tools}:{tools:InkTools}) {
     <i/>
     {(Object.keys(colors) as Array<Pen['color']>).map(color=><button className="ink-color" key={color} title={names[color]} aria-label={names[color]+'钢笔'}
       aria-pressed={pen.color===color && pen.tool==='pen'} onClick={()=>patch({tool:'pen',color})}>
-      <span style={{background:colors[color]}}/>
+      <span aria-hidden="true">{names[color][0]}</span>
     </button>)}
     <select aria-label="笔画粗细" title="笔画粗细" value={pen.size} onChange={e=>patch({tool:'pen',size:Number(e.target.value)})}>
       <option value="1.6">细笔</option><option value="2.6">中笔</option><option value="4.2">粗笔</option>

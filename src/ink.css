@@ -1,19 +1,19 @@
 /* A single tool strip and a continuous sheet. Guides are CSS only. */
-.exit-trial{white-space:nowrap;color:var(--primary);font-size:.8125rem}
+.exit-trial{white-space:nowrap;color:var(--text);font-size:.8125rem}
 .write-modes,.ink-layout,.ink-bar,.ink-toolbar,.ink-toolbar button,.ink-grow,.material-number{display:flex;align-items:center}
 .write-modes,.ink-layout{gap:2px;flex:none}
-.write-modes{margin-right:8px;padding:2px;background:var(--soft);border:1px solid var(--border);border-radius:6px}
+.write-modes{margin-right:8px;padding:2px;background:var(--soft);border:1px solid var(--border);border-radius:4px}
 .ink-layout button,.write-modes button,.ink-toolbar button,.ink-grow,.ink-extras{
   background:none;color:var(--muted);border:0;border-radius:4px;font-size:.8125rem;line-height:1.3;white-space:nowrap
 }
-.ink-layout button,.write-modes button{padding:6px 11px;font-weight:500}
+.ink-layout button,.write-modes button{padding:6px 11px;font-weight:520}
 .ink-bar button:hover:not(:disabled),.write-modes button:hover,.ink-grow:hover:not(:disabled),.ink-extras:hover{
   color:var(--text);background:var(--hover)
 }
 .ink-bar button[aria-pressed=true],.write-modes button[aria-pressed=true]{
-  background:var(--select);color:var(--primary);font-weight:600
+  background:var(--select);color:var(--primary);font-weight:550
 }
-.ink-bar{gap:20px;flex-shrink:0;padding:6px 12px;background:var(--surface);border:1px solid var(--border);border-radius:8px 8px 0 0}
+.ink-bar{gap:20px;flex-shrink:0;padding:6px 12px;background:var(--surface);border:1px solid var(--border);border-radius:4px 4px 0 0}
 .ink-bar:has(+ .ink-spread){margin-bottom:calc(-1 * var(--ink-gap,12px) - 1px);z-index:1}
 .ink-bar+.ink-spread{border-top-left-radius:0;border-top-right-radius:0}
 .ink-bar small{margin-left:auto;font-size:.78rem;color:var(--muted);white-space:nowrap}
@@ -21,9 +21,9 @@
 .ink-toolbar button{width:30px;height:30px;justify-content:center;flex:none;padding:0}
 .ink-toolbar i{height:16px;width:1px;background:var(--border);margin-inline:4px;flex:none}
 .ink-bar .ink-color{width:25px}
-.ink-color span{width:14px;height:14px;border-radius:100%;outline:1px solid color-mix(in srgb,var(--text) 20%,transparent)}
-.ink-bar .ink-color[aria-pressed=true]{background:none}
-.ink-color[aria-pressed=true] span{outline:1.5px solid var(--muted);outline-offset:2px}
+.ink-color span{font:580 12px/1 var(--body-font)}
+.ink-bar .ink-color[aria-pressed=true]{background:var(--primary);color:var(--primary-fg)}
+
 .ink-bar select{font-size:.8125rem;line-height:1.25;flex-shrink:0;width:auto;min-height:28px;padding:4px 2px 4px 6px;border-color:transparent;background-color:var(--surface);color:var(--muted);border-radius:4px;cursor:pointer}
 .ink-bar select:hover{background-color:var(--hover)}
 .app .ink-bar select{padding-right:19px;background-position:right 3px center}
@@ -35,7 +35,7 @@
 .ink-spread .exam-article+.exam-article{border-top:1px solid var(--line);margin-top:36px;padding-top:32px}
 .inline-material{margin:0 0 24px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px 12px}
 .inline-material .material-number{display:contents}
-.material-number strong{font-weight:650;font-size:1.05rem}
+.material-number strong{font-weight:580;font-size:1.05rem}
 .material-number span{color:var(--muted);font-size:.85rem;justify-self:end}
 .inline-material .question-kicker{display:none}
 .ink-inline .graph text{font-size:19px;font-weight:550;paint-order:stroke fill;stroke:var(--surface);stroke-width:5px}
@@ -71,29 +71,28 @@
 .ink-canvas.pen,.ink-canvas.eraser{cursor:none}
 .ink-pen-pointer{position:absolute;pointer-events:none;z-index:2;width:24px;height:24px;transform:translate(-3px,-21px)}
 .ink-pen-pointer svg,.ink-eraser-glyph{display:block;overflow:visible;filter:drop-shadow(0 0 1px rgba(0,0,0,.6))}
-.ink-eraser-pointer{position:absolute;pointer-events:none;z-index:2;transform:translate(-50%,-50%);border-radius:50%;box-sizing:border-box;border:1.5px solid #202635;box-shadow:0 0 0 1px #fff;background:rgba(255,255,255,.12)}
+.ink-eraser-pointer{position:absolute;pointer-events:none;z-index:2;transform:translate(-50%,-50%);border-radius:50%;box-sizing:border-box;border:1.5px solid #292929;box-shadow:0 0 0 1px #fff;background:rgba(255,255,255,.12)}
 .ink-eraser-glyph{position:absolute;left:100%;bottom:70%;margin-left:2px}
 .ink-pen-pointer[hidden],.ink-eraser-pointer[hidden]{display:none}
 .ink-canvas.hand{cursor:grab}.ink-canvas.hand:active{cursor:grabbing}
-:root[data-theme=dark] .ink-canvas{filter:invert(1) hue-rotate(180deg)}
-@media(prefers-color-scheme:dark){:root[data-theme=system] .ink-canvas{filter:invert(1) hue-rotate(180deg)}}
+:root[data-scheme=dark] .ink-canvas{filter:invert(1) hue-rotate(180deg)}
 .ink-placeholder{position:absolute;top:6px;left:5px;font-size:.8125rem;color:var(--muted);opacity:.72;pointer-events:none}
 .ink-grow,.ink-extras{position:absolute;padding:5px 6px;gap:3px;min-height:25px}
 .ink-grow{right:0;bottom:0}
 .ink-extras{left:0;top:0;position:relative;margin-top:-29px;display:block}
 .ink-extra-fields:not([hidden]){display:grid;gap:8px;margin-top:9px}
-.ink-existing{margin:4px 0 10px;color:var(--primary);font-size:.875rem}
+.ink-existing{margin:4px 0 10px;color:var(--text);font-size:.875rem}
 
 /* Objective questions keep every selectable option with the prompt. */
 .ink-spread .question-pane .choice-list{margin-top:22px;gap:8px}
-.ink-spread .choice{min-height:46px;border-radius:5px;padding:9px 12px;gap:12px}
+.ink-spread .choice{min-height:46px;border-radius:4px;padding:9px 12px;gap:12px}
 .ink-spread .choice .markdown{min-width:0;overflow-wrap:anywhere}
 .ink-spread .choice .letter{width:27px;height:27px;font-size:.875rem;flex:none}
 .ink-spread .choice.chosen{background:var(--select);box-shadow:none}
 .scratch-header>span,.scratch-label span{font-size:.8125rem;color:var(--muted)}
 .scratch-label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 8px;font-size:.875rem}
 .scratch-pad{position:relative}
-.scratch-error{font-size:.8125rem;color:var(--amber-text);margin-bottom:8px}
+.scratch-error{font-size:.8125rem;color:var(--error);margin-bottom:8px}
 .scratch-saving{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);white-space:nowrap;color:var(--muted);font-size:.75rem}
 .scratch-clear{position:absolute;bottom:0;left:0;color:var(--muted);font-size:.8125rem;min-height:25px;border-radius:4px;background:transparent;border:0;padding:4px 6px}
 .scratch-clear:not(:disabled):hover{color:var(--text);background:var(--hover)}
@@ -138,7 +137,7 @@
   .ink-toolbar i{margin:0 1px}
   .ink-toolbar .ink-color{width:22px}
   .app .ink-toolbar select{padding:3px 13px 3px 0;background-position:right center;font-size:.75rem}
-  .ink-color span{width:12px;height:12px}
+
   .writing .topbar:has(.exit-trial) .wordmark span+span{display:none}
   .exam-tools{gap:4px}
 }

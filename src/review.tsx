@@ -9,7 +9,7 @@ import {
 } from './model'
 import { appTool, canAttach, canMessage, modeNow, modes, openSite, panelChanged, panelRevision, panelSource, requestGrading, requestMode, returnToChat, UnconfirmedMessage } from './bridge'
 import {
-  type ReviewAction, type ReviewRecord, type Receipt, completeRecord, connected, feedSchema, gradingRequest, inPanel,
+  type ReviewAction, type ReviewRecord, type Receipt, completeRecord, connected, directAi, feedSchema, gradingRequest, inPanel,
   onSite, receiptSchema, reviewRecord, singleSubmitLimit, submissionLimit, uploadLimit,
 } from './reviewProtocol'
 import { copy } from './export'
@@ -357,7 +357,7 @@ export function FocusButton() {
     {full ? <Minimize2 size={17}/> : <Maximize2 size={17}/>}
   </button>
 }
-export function ReviewStatus({attempt,onManual}:{attempt:Attempt;onManual?:()=>void}) {
+export function ReviewStatus({attempt,onManual,grading}:{attempt:Attempt;onManual?:()=>void;grading?:boolean}) {
   const {state,apply,go,toast}=useApp()
   const [busy,setBusy]=useState(false)
   const activity=useSyncExternalStore(subscribeProgress,()=>progress.get(attempt.id))
@@ -406,6 +406,7 @@ export function ReviewStatus({attempt,onManual}:{attempt:Attempt;onManual?:()=>v
       {reason && <p className="meta">{reason}
         {activity?.total && !blocked && <progress aria-label="手写图同步进度" max={activity.total} value={activity.done}/>}
       </p>}
+      {!onManual && !canSync && directAi && <p className="meta">前往批改可用 AI 评分或导入结果。也可直接手动批改。</p>}
       {attempt.chatSource?.url && <SourceLabel attempt={attempt}/>}
     </div>
     <div className="actions wrap">
@@ -415,7 +416,8 @@ export function ReviewStatus({attempt,onManual}:{attempt:Attempt;onManual?:()=>v
         {delivery.synced && <button className={inPanel?'btn small':'btn primary small'} onClick={()=>void copy(gradingRequest(attempt.id,delivery.gradingId)).then(()=>toast('已复制，请粘贴到原聊天。')).catch(e=>toast(formatError(e),true))}><Clipboard size={15}/>复制批改请求</button>}
         <button className="btn small" onClick={check}><RefreshCw size={15}/>查询结果</button>
       </>}
-      <button className="btn small" onClick={onManual ?? (()=>go('results/'+attempt.id+'?tab=manual'))}>手动批改</button>
+      {!onManual && directAi && <button className={canSync?'btn small':'btn primary small'} onClick={()=>go('results/'+attempt.id)}>前往批改</button>}
+      <button className="btn small" disabled={grading} onClick={onManual ?? (()=>go('results/'+attempt.id+'?tab=manual'))}>手动批改</button>
     </div>
   </section>
 }

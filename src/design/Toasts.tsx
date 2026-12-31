@@ -11,7 +11,11 @@ type Item={
 const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches
 
 // Bind feedback to confirmed app events only. No simulated saves or implicit rollback.
-export function useNotifications(ready:boolean){
+export function useNotifications(ready:boolean, writing:boolean){
+  const clearSuccess=useRef<() => void>(()=>{})
+  useLayoutEffect(()=>{
+    if(writing)clearSuccess.current()
+  },[writing])
   const ref=useRef<HTMLElement>(null)
   const push=useRef<ToastNotice>(()=>{})
   const notify=useCallback<ToastNotice>((message,error)=>push.current(message,error),[])
@@ -69,10 +73,10 @@ export function useNotifications(ready:boolean){
         el.classList.add('is-drag')
         t.animation=el.animate([{transform:'translate3d('+t.dx+'px,'+y+',0) scale('+s+')',opacity:1},
           {transform:'translate3d('+dir*dist+'px,'+y+',0) scale('+s+') rotate('+dir*6+'deg)',opacity:0}],
-          {duration:Math.max(160,Math.min(320,dist/v)),easing:'cubic-bezier(.2,.7,.3,1)',fill:'forwards'})
+          {duration:Math.max(120,Math.min(180,dist/v)),easing:'cubic-bezier(.16,1,.3,1)',fill:'forwards'})
       }else{
         t.animation=el.animate([{opacity:quiet?0:1},{transform:'translate3d(0,calc('+y+' + 14px),0) scale('+(Number(s)*.94)+')',opacity:0}],
-          {duration:260,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'})
+          {duration:160,easing:'cubic-bezier(.16,1,.3,1)',fill:'forwards'})
       }
       t.animation.onfinish=done
     }
@@ -107,6 +111,8 @@ export function useNotifications(ready:boolean){
         t.dx=0
       }
     }
+    // A confirmation from the preceding page must not cover the writing surface.
+    clearSuccess.current=()=>{for(const item of live())if(!item.el.classList.contains('is-error'))dismiss(item,0,true)}
     push.current=(message,error=false)=>{
       if(!rg.contains(document.activeElement))restore=document.activeElement as HTMLElement|null
       const el=document.createElement('div')
@@ -165,6 +171,7 @@ export function useNotifications(ready:boolean){
       resize.disconnect()
       clearTimeout(leave)
       for(const t of items){clearTimeout(t.timer);t.animation?.cancel();t.el.remove()}
+      clearSuccess.current=()=>{}
       push.current=()=>{}
     }
   },[ready])

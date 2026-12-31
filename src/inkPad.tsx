@@ -272,16 +272,16 @@ export function InkPad(props:Props) {
         onPointerLeave={e=>{e.currentTarget.style.touchAction=touchAction;hidePointers()}}/>
       <span ref={penPointer} className="ink-pen-pointer" hidden aria-hidden="true">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-          <path d="M3 21L5 14L16.5 2.5Q17.5 1.5 19 3L21 5Q22.5 6.5 21.5 7.5L10 19Z" fill="#212638" stroke="white" strokeWidth="2.2" strokeLinejoin="round"/>
-          <path d="M3 21L5 14L16.5 2.5Q17.5 1.5 19 3L21 5Q22.5 6.5 21.5 7.5L10 19Z" stroke="#212638" strokeWidth="1" strokeLinejoin="round"/>
+          <path d="M3 21L5 14L16.5 2.5Q17.5 1.5 19 3L21 5Q22.5 6.5 21.5 7.5L10 19Z" fill="#181818" stroke="white" strokeWidth="2.2" strokeLinejoin="round"/>
+          <path d="M3 21L5 14L16.5 2.5Q17.5 1.5 19 3L21 5Q22.5 6.5 21.5 7.5L10 19Z" stroke="#181818" strokeWidth="1" strokeLinejoin="round"/>
           <path d="M5 14L10 19M14 5L19 10" stroke="white" strokeWidth="1.3" strokeLinecap="round"/>
         </svg>
       </span>
       <span ref={eraserPointer} className="ink-eraser-pointer" hidden aria-hidden="true">
         <svg className="ink-eraser-glyph" width="18" height="18" viewBox="0 0 24 24" fill="none">
-          <path d="M5 16L13.5 3.5Q15 2 16.5 3.5L22 9Q23 10 22 11.5L13 21H9Z" fill="#f0d7ef" stroke="white" strokeWidth="3" strokeLinejoin="round"/>
-          <path d="M5 16L13.5 3.5Q15 2 16.5 3.5L22 9Q23 10 22 11.5L13 21H9Z" stroke="#303044" strokeWidth="1.6" strokeLinejoin="round"/>
-          <path d="M9.5 10L17.5 17" stroke="#303044" strokeWidth="1.6"/>
+          <path d="M5 16L13.5 3.5Q15 2 16.5 3.5L22 9Q23 10 22 11.5L13 21H9Z" fill="#e5e5e5" stroke="white" strokeWidth="3" strokeLinejoin="round"/>
+          <path d="M5 16L13.5 3.5Q15 2 16.5 3.5L22 9Q23 10 22 11.5L13 21H9Z" stroke="#252525" strokeWidth="1.6" strokeLinejoin="round"/>
+          <path d="M9.5 10L17.5 17" stroke="#252525" strokeWidth="1.6"/>
         </svg>
       </span>
       {empty && <span className="ink-placeholder">{props.scratch?'在这里演算':'在这里落笔'}</span>}

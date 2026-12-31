@@ -177,7 +177,7 @@ export default function Planner({focus}:{focus?:string}){
       <section className={'card ux u014 planner'+(count&&count===n?' is-all':'')} style={{'--p':n/(count||1)} as CSSProperties}>
         <div className="u014-head"><div><b>学习清单</b><span className="u014-sub" aria-live="polite">
           <span>已完成 {n} 项，共 {count} 项</span><span>全部 {count} 项已完成</span></span></div>
-          <button className="icon" aria-label="刷新任务" onClick={()=>void refresh()}><RefreshCw size={16}/></button>
+          <button className="icon" aria-label="刷新任务" disabled={busy} onClick={()=>void refresh()}><RefreshCw size={16}/></button>
           <div className="u014-ring" aria-hidden="true"><svg viewBox="0 0 48 48"><circle className="bg" cx="24" cy="24" r="20"/><circle className="fg" cx="24" cy="24" r="20"/></svg>
             <span className="u014-num">{n}/{count}</span><span className="u014-done"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4"/></svg></span></div></div>
         <SlidingRange label="清单范围" items={options.map(v=>v+' '+groups[v].length)} current={options.indexOf(view)}
@@ -196,7 +196,7 @@ export default function Planner({focus}:{focus?:string}){
                   onChange={()=>show({value:change(t,{done:!done}),confirm:done?'重新打开任务？':'确认完成任务？'})}/>
                 <span className="u014-box" aria-hidden="true"><svg viewBox="0 0 26 26"><path d="M7.5 13.5l3.8 3.8 7.4-8"/></svg></span>
                 <span className="u014-t">{f.title}</span>
-                <span className="u014-tag" style={{'--k':done?'var(--teal-text)':f.priority==='高'?'var(--amber-text)':f.priority==='中'?'var(--blue-text)':'var(--dim)'} as CSSProperties}>{done?phase(t):f.priority+'优先级'}</span>
+                <span className="u014-tag" data-priority={done?'done':f.priority}>{done?phase(t):f.priority+'优先级'}</span>
               </label>
               {!f.archived&&<button className="icon" aria-label={'调整任务 '+f.title} onClick={()=>edit(t)}><PenLine size={16}/></button>}
               <button className="icon" aria-label={(f.archived?'恢复':'归档')+'任务 '+f.title} onClick={()=>show({value:change(t,{archived:!f.archived}),confirm:f.archived?'恢复这项任务？':'归档这项任务？'})}>
@@ -204,7 +204,7 @@ export default function Planner({focus}:{focus?:string}){
             </div>
             <div className="task-bottom"><Jacket subject={f.subjectId} name={f.subjectName}/><div className="task-info">
               <div className="detail"><span>{[f.subjectName,f.chapterName].filter(Boolean).join(' · ')||'自主学习'}</span><span className={f.due<today()&&!done?'error':''}><CalendarDays size={14}/>{label(f.due)}{f.due<today()&&!done?'到期':''}</span><span><Clock3 size={14}/>{f.minutes} 分钟</span></div>
-              <div className="detail">{f.examId&&<button className="text-link" onClick={()=>go(paper?'library/'+paper.subjectId:'cloud')}><FileText size={15}/>{paper?.title??f.examTitle}</button>}
+              <div className="detail">{f.examId&&<button className="text-link" onClick={()=>go(paper?'library/'+paper.subjectId+'?focus='+paper.id:'cloud')}><FileText size={15}/>{paper?.title??f.examTitle}</button>}
                 <button className="text-link" onClick={()=>{pick(t.id);document.getElementById('study-chat')?.scrollIntoView({block:'nearest'})}}><MessageCircle size={15}/>{t.origin==='chat'?'来源对话':'关联对话'}</button></div>
               {t.submittedAt&&<small>{t.cloudGrade?'云端批改已关联':t.gradedAt?'本机批改已记录':t.cloudSubmission?'已同步答卷':'已记录交卷状态'}</small>}
               {f.examId&&!paper&&<small>本机尚无对应试卷，请检查聊天导入或原设备。</small>}
@@ -247,8 +247,8 @@ export function Today({day}:{day:string}){
         <span>{busy?'正在读取清单…':error?'清单读取失败':count?'剩余 '+(count-n)+' 项 · 约 '+minutes+' 分钟':'今天还没有安排'}</span>
         <span>今天的任务已全部完成</span>
       </div></div>
-      <div className="u014-ring" aria-hidden="true"><svg viewBox="0 0 48 48"><circle className="bg" cx="24" cy="24" r="20"/><circle className="fg" cx="24" cy="24" r="20"/></svg>
-        <span className="u014-num">{n}/{count}</span><span className="u014-done"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4"/></svg></span></div></div>
+      {!!count && <div className="u014-ring" aria-hidden="true"><svg viewBox="0 0 48 48"><circle className="bg" cx="24" cy="24" r="20"/><circle className="fg" cx="24" cy="24" r="20"/></svg>
+        <span className="u014-num">{n}/{count}</span><span className="u014-done"><svg viewBox="0 0 16 16"><path d="M3.5 8.4l3 3 6-6.4"/></svg></span></div>}</div>
       {error?<button className="text-button" title={error} onClick={()=>void refresh()}>重新读取任务</button>:
       <ul className="u014-list">{items.slice(0,3).map(t=>{
         const f=t.fields,done=completed(t)
@@ -258,7 +258,7 @@ export function Today({day}:{day:string}){
             <span className="u014-box" aria-hidden="true"><svg viewBox="0 0 26 26"><path d="M7.5 13.5l3.8 3.8 7.4-8"/></svg></span>
           </label>
           <button className="u014-t" title={f.title} onClick={()=>go('tasks/'+t.id)}>{f.title}</button>
-          <span className="u014-tag" style={{'--k':done?'var(--teal-text)':f.priority==='高'?'var(--amber-text)':f.minutes>=30?'var(--teal-text)':'var(--violet-text)'} as CSSProperties}>{done?phase(t):f.priority==='高'?'重点':f.minutes+' 分钟'}</span>
+          <span className="u014-tag" data-priority={done?'done':f.priority}>{done?phase(t):f.priority==='高'?'重点':f.minutes+' 分钟'}</span>
         </li>
       })}</ul>}
       {!busy&&!error&&!count&&<p className="desk-blank">从一道题或一章讲义开始，给今天留一个小目标。</p>}

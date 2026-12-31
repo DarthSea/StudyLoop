@@ -78,7 +78,7 @@ test('V3 私人站端到端 · 实际 Chromium、Worker、SQLite、MCP JSON-RPC'
     await page.setViewportSize({width:1280,height:720})
     await page.evaluate(()=>document.querySelectorAll('.pane-scroll').forEach(el=>el.scrollTop=0))
   })
-  await t.test('鼠标靠近、移开、点击与固定侧栏均不挤压纸面',async()=>{
+  await t.test('答题侧栏悬停、点击与关闭不挤压纸面，首页可固定导航',async()=>{
     const box=()=>page.locator('.exam-spread').boundingBox()
     const before=await box()
     const aside=page.locator('.sidebar')
@@ -89,14 +89,23 @@ test('V3 私人站端到端 · 实际 Chromium、Worker、SQLite、MCP JSON-RPC'
     await page.mouse.move(660,300)
     await aside.waitFor({state:'hidden'})
     await click(page,'打开侧栏')
-    await click(page,'固定侧栏')
-    await page.mouse.move(810,267)
-    await page.getByRole('button',{name:'取消固定'}).waitFor()
+    await aside.waitFor({state:'visible'})
+    assert.equal(await page.getByRole('button',{name:'固定侧栏'}).count(),0)
     assert.deepEqual(await box(),before)
-    await snapshot(page,'pinned')
+    await snapshot(page,'overlay')
     await page.keyboard.press('Escape')
     await aside.waitFor({state:'hidden'})
     assert.deepEqual(await box(),before)
+    const home=await page.context().newPage()
+    try{
+      await home.goto(url+'/#home')
+      await click(home,'取消固定')
+      await click(home,'固定侧栏')
+      await home.mouse.move(810,267)
+      await home.getByRole('button',{name:'取消固定'}).waitFor()
+      assert.equal(await home.locator('.app.docked').count(),1)
+      await snapshot(home,'pinned')
+    }finally{await home.close()}
   })
   await t.test('中文长输入、Chromium 输入法合成与刷新恢复',async()=>{
     const field=input(page,'a')
