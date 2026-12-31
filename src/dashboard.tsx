@@ -1,10 +1,13 @@
 import { useState } from 'react'
-import { Activity, ArrowDownToLine, ChartNoAxesCombined, ChevronRight, CircleHelp, ClipboardList, FileText, Filter, Layers3, NotebookPen, Target } from 'lucide-react'
-import { learningRows, summarize } from './analytics'
+import { Activity, ArrowDownToLine, ChartNoAxesCombined, CircleHelp, ClipboardList, FileText, Filter, Layers3, NotebookPen, Sparkles, Target } from 'lucide-react'
+import { learningRows, matchesSearch, summarize } from './analytics'
 import { useApp } from './context'
 import { allFilters, difficulties, formatDate, formatError, names, reviewStates, type StatsFilter } from './model'
-import { Badge, Empty, Notice } from './ui'
+import { Badge, Empty, Markdown, Notice } from './ui'
 import { analysisText, batchPayload, copy, download, downloadJSON, type BatchMode } from './export'
+import { directAi } from './reviewProtocol'
+import { AiSetup } from './settings'
+import { summarizeLearningWithAi, useAiConfig } from './ai'
 
 export function FilterBar({ value, change, detail = false }: { value: StatsFilter; change: (filter: StatsFilter) => void; detail?: boolean }) {
   const { state } = useApp()
@@ -68,18 +71,69 @@ export function ScoreTrend({ data, examOnly = false }: { data: Data; examOnly?: 
   </section>
 }
 
-export function AnalysisPage() {
+function Summary({data,scope}:{data:Data;scope:string}) {
+  const ai=useAiConfig()
+  const [busy,setBusy]=useState(false)
+  const [summary,setSummary]=useState('')
+  const [error,setError]=useState('')
+  async function generate() {
+    if (busy || !ai.hasKey || !data.attempted) return
+    setBusy(true)
+    setError('')
+    try { setSummary(await summarizeLearningWithAi(data, scope + '。趋势和用时按匹配答卷整卷统计。')) }
+    catch (e) { setError(formatError(e)) }
+    finally { setBusy(false) }
+  }
+  return <>
+    <div className="toolbar wrap ai-scope">
+      <p className="meta">{data.attempted ? `${scope} · 向 ${ai.config.llmModel} 发送汇总数据、最多 10 类错因、15 个知识点和最近 10 次整卷成绩（含卷名），不含原答案或图片。` : '当前范围没有已作答的题目，调整筛选后可生成总结。'}</p>
+      <div className="actions wrap"><AiSetup />
+        <button className="btn primary" disabled={!ai.hasKey || !data.attempted || busy} onClick={()=>void generate()}><Sparkles size={16}/>{busy?'生成总结中…':'AI 阶段学习总结'}</button>
+      </div>
+    </div>
+    <Notice kind="error" message={error} />
+    {summary && <section className="card flow" aria-label="AI 阶段学习总结">
+      <div className="section-head"><h2>AI 阶段学习总结</h2><button className="text-button" onClick={()=>setSummary('')}>收起</button></div>
+      <Markdown text={summary} />
+    </section>}
+  </>
+}
+
+export function AnalysisPage({filter,setFilter}:{filter:StatsFilter;setFilter:(value:StatsFilter)=>void}) {
   const { state, go } = useApp()
-  const [filter, setFilter] = useState(allFilters)
+  const [expanded, setExpanded] = useState(false)
+  const advanced = [filter.chapterId,filter.sectionId,filter.type,filter.tag,filter.difficulty,filter.error,filter.status].filter(Boolean).length
   const [examOnly, setExamOnly] = useState(false)
-  const data = summarize(learningRows(state, filter), state)
+  const ai = useAiConfig()
+  const rows = learningRows(state, filter)
+  const data = summarize(rows, state)
+  const snapshot = rows[0]?.attempt.snapshot
+  const scope = [
+    filter.subjectId ? snapshot?.subject.name : '全部科目',
+    filter.chapterId && snapshot?.chapter.name, filter.sectionId && snapshot?.section.name,
+    filter.days ? '最近 ' + filter.days + ' 天' : '全部时间',
+    filter.type && names[filter.type as keyof typeof names], filter.tag, filter.difficulty, filter.error, filter.status,
+  ].filter(Boolean).join(' · ')
   const minutes = Math.round(data.timeMs / 60000)
   return <>
-    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　INSIGHTS</span><h1>学习数据分析</h1><p>按科目和时间查看表现，点击下方筛选项缩小范围。</p></div><button className="btn" onClick={() => go('batch')}><ArrowDownToLine size={16} />导出分析数据</button></div>
-    <section className="card slim"><FilterBar value={filter} change={setFilter} detail /></section>
+    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　INSIGHTS</span><h1>学习数据分析</h1><p>题数按筛选结果统计，趋势与用时按匹配的整卷统计。</p></div>
+      <div className="actions wrap">
+        <button className="btn" onClick={() => go('batch?mode=stats')}><ArrowDownToLine size={16} />导出分析数据</button>
+      </div></div>
+    <section className="card slim analysis-filter" aria-label="学习数据筛选">
+      <div id="analysis-fields"><FilterBar value={filter} change={setFilter} detail /></div>
+      <button type="button" className="text-button analysis-more" aria-controls="analysis-fields" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+        <Filter size={16}/>{expanded?'收起筛选':'更多筛选'}{advanced?' · 已选 '+advanced+' 项':''}
+      </button>
+      {Object.values(filter).some(Boolean) && <div className="toolbar wrap">
+        <span className="meta">{rows.length ? scope : '当前筛选没有匹配记录'}</span>
+        <button className="text-button" onClick={()=>setFilter(allFilters)}>重置筛选</button>
+      </div>}
+    </section>
     <Metrics data={data} />
+    {directAi && <Summary key={JSON.stringify([filter, data, ai.config.llmModel])} data={data} scope={scope} />}
     <div className="split dashboard-layout">
-      <div className="flow"><label className="check-line"><input type="checkbox" checked={examOnly} onChange={e => setExamOnly(e.target.checked)} />只对比考试模式</label><ScoreTrend data={data} examOnly={examOnly} /></div>
+      <div className="flow"><label className="check-line"><input type="checkbox" checked={examOnly} onChange={e => setExamOnly(e.target.checked)} />仅趋势图对比考试模式</label><ScoreTrend data={data} examOnly={examOnly} /></div>
       <section className="card flow"><div className="section-head"><h2>错误分布</h2><Filter size={17} className="muted" /></div>
         <div className="badges"><Badge>答题用时 {minutes} 分钟</Badge><Badge>订正率 {data.wrong ? Math.round(data.repaired / data.wrong * 100) + '%' : '—'}</Badge></div>
         {!data.errorTypes.length ? <Empty icon={<CircleHelp size={20} />} title="暂无错误类型记录" /> : data.errorTypes.map(e => <div className="flow tight" key={e.name}><div className="toolbar"><span>{e.name}</span><strong>{e.count}</strong></div><progress aria-label={e.name} value={e.count} max={data.errorTypes[0].count} /></div>)}
@@ -95,15 +149,16 @@ export function AnalysisPage() {
 }
 
 
-export function BatchPage({ initialMode }: { initialMode: string | null }) {
+export function BatchPage({ initialMode, initialFilter, initialSearch }: { initialMode: string | null; initialFilter:StatsFilter; initialSearch:string }) {
   const { state, toast } = useApp()
-  const [filter, setFilter] = useState(allFilters)
-  const [mode, setMode] = useState<BatchMode>(initialMode === 'wrong' ? 'wrong' : 'full')
+  const [filter, setFilter] = useState(initialFilter)
+  const [search, setSearch] = useState(initialSearch)
+  const [mode, setMode] = useState<BatchMode>(initialMode === 'wrong' || initialMode === 'stats' ? initialMode : 'full')
   const [weakOnly, setWeakOnly] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
-  const rows = learningRows(state, filter).filter(row => mode !== 'wrong' || row.wrong)
+  const rows = learningRows(state, filter).filter(row => (mode !== 'wrong' || row.wrong) && matchesSearch(row, search))
   const papers = [...new Map(rows.map(row => [row.attempt.examId, row.attempt.snapshot])).values()]
   const visible = papers.filter(p => selected.includes(p.exam.id)).map(p => p.exam.id)
   const selectedRows = rows.filter(r => visible.includes(r.attempt.examId))
@@ -132,6 +187,7 @@ export function BatchPage({ initialMode }: { initialMode: string | null }) {
       ] as const).map(([value, title, desc]) => <label className={mode === value ? 'on' : ''} key={value}>
         <input type="radio" name="batch-mode" checked={mode === value} onChange={() => setMode(value)} /><strong>{title}</strong><small>{desc}</small></label>)}</div>
       <FilterBar value={filter} change={setFilter} detail />
+      {initialSearch && <label className="field">从错题本带入的关键词<input type="search" value={search} onChange={e=>setSearch(e.target.value)} /></label>}
       {mode === 'stats' && <label className="check-line"><input type="checkbox" checked={weakOnly} onChange={e => setWeakOnly(e.target.checked)} />掌握情况仅保留需巩固和优先复习的知识点</label>}
     </section>
     <section className="card flow">

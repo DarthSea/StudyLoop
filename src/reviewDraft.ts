@@ -69,6 +69,7 @@ export function useReviewDraft(attemptId:string,questionId:string,previous?:Corr
     // Both editors and the canvas synchronously enqueue their latest edits on this event.
     window.dispatchEvent(new Event('studyloop-flush'))
     await lastWrite.current
+    return current.current
   }
   function retry(){
     if(!current.current){setStatus('loading');setReads(v=>v+1);return}

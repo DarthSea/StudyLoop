@@ -1,6 +1,5 @@
 import {useId,useLayoutEffect,useRef,type ReactNode} from 'react'
 import {X,CalendarDays} from 'lucide-react'
-import {Landscape} from '../design/Landscape'
 import {Edition} from '../studio/Volumes'
 import {Book} from '../design/Book'
 import {useApp} from '../context'
@@ -26,7 +25,7 @@ export function Jacket({subject,name,large=false}:{subject?:string;name?:string;
   return <Book subject={state.subjects[i]??{id:subject,name:name!}} ordinal={Math.max(i,0)} small={!large}/>
 }
 export function Hero({title,summary,tag,children}:{title:string;summary:string;tag?:string;children?:ReactNode}){
-  return <header className="morning heading-scene"><div className="panorama"><Landscape/></div>
+  return <header className="morning heading-scene">
     <div className="intro-lab"><div className="day-stamp"><CalendarDays size={15}/>{tag||new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'})}</div>
       <h1>{title}</h1><p>{summary}</p></div><div className="heading-tools">{children}</div>
   </header>

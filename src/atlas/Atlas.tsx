@@ -1,3 +1,5 @@
+import {useReadings} from '../studio/Progress'
+import {latestGrade as paperGrade} from '../model'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {BookOpen,Bookmark,ChevronLeft,ChevronRight,FilePenLine,FileText,KeyRound,LibraryBig,Plus,RefreshCw,Search,Waypoints,X} from 'lucide-react'
 import {useApp} from '../context'
@@ -81,11 +83,16 @@ function AccessDialog({subject,mode,done,close}:{subject:Scope,mode:AtlasPermiss
 
 function Papers({section}:{section:Branch}){
   const {state,go}=useApp()
+  const readings=useReadings(state)
   const papers=state.papers.filter(p=>p.sectionId===section.id&&!p.archived&&p.chapterId===section.parent!.id&&p.subjectId===section.parent!.parent!.id)
   if(!papers.length)return null
   return <details className="at-papers">
     <summary><FileText size={16}/>同节练习 · {papers.length} 份<ChevronRight size={16}/></summary>
-    {papers.map(p=><button key={p.id} onClick={()=>go('library/'+p.subjectId+'?paper='+p.id)}>{p.title}<ChevronRight size={15}/></button>)}
+    {papers.map(p=>{
+      const {draft,record}=readings.get(p.id)??{}
+      const label=draft?'继续作答':record?paperGrade(state,record.id)?'查看成绩':'前往批改':'开始作答'
+      return <button key={p.id} onClick={()=>go(draft?'attempt/'+draft.id:record?'results/'+record.id:'library/'+p.subjectId+'?paper='+p.id)}>{p.title} · {label}<ChevronRight size={15}/></button>
+    })}
   </details>
 }
 function Directory({node,visit,canWrite,create,connected,conflict}:{node:Branch,visit:(n:Branch)=>void,canWrite:boolean,create:()=>void,conflict:boolean,
@@ -156,7 +163,7 @@ function Explorer({subject,route,cover,syncing,syncError,state,conflicts,connect
     const rect=book.current.getBoundingClientRect()
     if(!rect.width||!cover.width)return
     const animation=book.current.animate([{transform:'translate('+(cover.left-rect.left)+'px,'+(cover.top-rect.top)+'px) scale('+cover.width/rect.width+')'},
-      {transform:'none'}],{duration:840,easing:'cubic-bezier(.32,.04,.21,1)'})
+      {transform:'none'}],{duration:160,easing:'cubic-bezier(.16,1,.3,1)'})
     const cancel=()=>animation.cancel()
     reduce.addEventListener('change',cancel,{once:true})
     return ()=>{reduce.removeEventListener('change',cancel);cancel()}

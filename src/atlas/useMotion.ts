@@ -40,8 +40,8 @@ export function useMotion(plane:RefObject<HTMLDivElement|null>,nodes:Branch[],fr
     const initial=nodes.map((node,i)=>{
       const prior=prev.get(node.path),to=frames[i]
       const start=prior??{x:source.x+(.14*to.x),y:source.y+(.14*to.y),w:to.w*.88,h:to.h*.88,alpha:0}
-      const delay=prior||!i?0:48+(i-1)*26
-      return {start,to,delay,duration:prior?738:i?748:720}
+      const delay=prior||!i?0:Math.min(20,i*3)
+      return {start,to,delay,duration:160}
     })
     const query=matchMedia('(prefers-reduced-motion: reduce)')
     const time=performance.now()
@@ -54,7 +54,7 @@ export function useMotion(plane:RefObject<HTMLDivElement|null>,nodes:Branch[],fr
         const t=ease((elapsed-delay)/duration)
         const x=blend(start.x,to.x,t),y=blend(start.y,to.y,t)
         const w=blend(start.w,to.w,t),h=blend(start.h,to.h,t)
-        const alpha=blend(start.alpha,1,ease((elapsed-delay-(i?124:0))/(i?488:410)))
+        const alpha=blend(start.alpha,1,ease((elapsed-delay)/duration))
         buttons[i].style.transform='translate(-50%,-50%) translate('+x+'px,'+y+'px) scale('+w/to.w+','+h/to.h+')'
         buttons[i].style.opacity=String(alpha)
         return {x,y,w,h,alpha}

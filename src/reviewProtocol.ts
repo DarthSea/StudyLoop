@@ -8,6 +8,7 @@ const demo = !inPanel && typeof window !== 'undefined' ? new URLSearchParams(win
 export const choiceDemo = demo === 'choices'
 export const reviewDemo = demo === 'review'
 export const inkDemo = demo === '1' || choiceDemo || reviewDemo
+export const directAi = !inPanel && !inkDemo
 export const onSite = import.meta.env?.MODE === 'hosted' && !inkDemo
 export const connected = onSite || inPanel
 export const uploadLimit = 620_000

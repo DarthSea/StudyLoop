@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { z } from 'zod'
-import { ArrowDownToLine, BookOpen, Clipboard, Database, FileCode2, HardDrive, Monitor, Moon, Mountain, PanelTop, Sun, Upload } from 'lucide-react'
+import { ArrowDownToLine, BookOpen, Clipboard, Cpu, Database, Eye, FileCode2, HardDrive, Monitor, Moon, Mountain, PanelTop, Sparkles, Sun, Upload } from 'lucide-react'
 import { Swatches, type Appearance } from './design/Appearance'
 import { useApp } from './context'
 import { backupSchema, formatDate, formatError, gradeSchema, parseInput, questionSetSchema, submissionSchema, type Backup, type State } from './model'
 import { copy, downloadJSON, stringify } from './export'
 import { parseBackup, previewRestore, restoreBackup, saveBackup } from './storage'
 import { analysisPrompt, gradingPrompt, markdownExample, protocols, questionPrompt, retryPrompt, summaryPrompt } from './protocol'
-import { Badge, Notice } from './ui'
+import { directAi } from './reviewProtocol'
+import { testAiConnection, useAiConfig, type ReasoningEffort } from './ai'
+import { DEFAULT_AI_MODEL, normalizeBaseUrl, sameAiEndpoint } from './aiCore'
+import { Badge, Modal, Notice } from './ui'
 
 export function ProtocolPage() {
   const { toast, go } = useApp()
@@ -19,7 +23,7 @@ export function ProtocolPage() {
     catch (error) { toast(formatError(error), true) }
   }
   return <>
-    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　PROTOCOL</span><h1>AI 对接与格式协议</h1><p>通过复制和文件交换，把题库、答卷与 ChatGPT 接在一起。</p></div><button className="btn" onClick={() => go('import')}><Upload size={16} />去导入题目</button></div>
+    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　PROTOCOL</span><h1>AI 对接与格式协议</h1><p>{!directAi?'可使用文件与剪贴板交换题目和批改结果。':'可配置模型接口，也可用文件与剪贴板交换题目和批改结果。'}</p></div><div className="actions wrap">{directAi && <button className="btn primary" onClick={() => go('settings')}><Cpu size={16} />配置直连 API</button>}<button className="btn" onClick={() => go('import')}><Upload size={16} />去导入题目</button></div></div>
     <section className="card flow">
       <div className="tabs">{protocols.map((p, i) => <button key={p.title} className={index === i ? 'active' : ''} onClick={() => setIndex(i)}>{p.title}</button>)}</div>
       <div className="section-head"><div><h2>{protocol.purpose}</h2><p className="meta">{protocol.title} · Schema Version 1</p></div>
@@ -70,7 +74,7 @@ export function SettingsPage({appearance}:{appearance:Appearance}) {
     })
   }
   return <>
-    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　PREFERENCES</span><h1>设置与备份</h1><p>管理显示主题和本地学习数据。</p></div></div>
+    <div className="page-title"><div><span className="section-index">STUDYLOOP　/　PREFERENCES</span><h1>设置与备份</h1><p>{!directAi?'管理显示主题和本地学习数据。':'管理外观、AI 模型接口和本地学习数据。'}</p></div></div>
     <section className="card flow theme-inspector"><div className="section-head"><h2>外观</h2><Sun size={19} className="muted" /></div>
       <h3>配色方案</h3>
       <Swatches full palette={appearance.palette} choose={appearance.choose}/>
@@ -86,8 +90,9 @@ export function SettingsPage({appearance}:{appearance:Appearance}) {
       </div>
       <p className="meta">配色和首页背景保存在当前浏览器中。顶部可随时切换配色和昼夜模式。</p>
     </section>
+    {directAi && <AiSettingsSection />}
     <section className="card flow">
-      <div className="section-head"><div><h2>备份与恢复</h2><p className="meta">答卷、批改、订正、图片和深浅色模式均包含在备份中。</p></div><Database size={19} className="muted" /></div>
+      <div className="section-head"><div><h2>备份与恢复</h2><p className="meta">备份包含本地题库、答卷、批改、订正、图片和深浅色模式。{directAi&&'不含 AI 配置或密钥。'}</p></div><Database size={19} className="muted" /></div>
       <div className="actions wrap">
         <button className="btn primary" disabled={busy} onClick={() => void run(async () => {
           const snapshot = backupSchema.parse(await saveBackup())
@@ -123,4 +128,171 @@ export function SettingsPage({appearance}:{appearance:Appearance}) {
       <Notice message={space} />
     </section>
   </>
+}
+
+export function AiSetup({ label = '配置 API 密钥' }: { label?: string }) {
+  const { server, hasKey, refreshStatus } = useAiConfig()
+  const [open, setOpen] = useState(false)
+  if (!directAi) return null
+  if (!server.checked && !hasKey) return <span className="meta" role="status">正在检查服务端配置…</span>
+  return <>
+    {server.failed && !hasKey && <span className="meta" role="status">无法读取服务端配置。
+      <button className="text-button" type="button" onClick={() => void refreshStatus(true)}>重试检查</button>
+    </span>}
+    <button type="button" className="text-button ai-setup" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      {hasKey ? '模型设置' : label}
+    </button>
+    {open && createPortal(<Modal title="配置 AI 接口" wide close={() => setOpen(false)}>
+      <AiSettingsSection done={() => setOpen(false)} />
+    </Modal>, document.body)}
+  </>
+}
+
+function AiSettingsSection({ done }: { done?: () => void }) {
+  const { toast } = useApp()
+  const { config, canUseServerKey, update, clearKey, hasKey, server, refreshStatus } = useAiConfig()
+  const [baseUrl, setBaseUrl] = useState(config.baseUrl)
+  const [apiKey, setApiKey] = useState(config.apiKey)
+  const [llmModel, setLlmModel] = useState(config.llmModel)
+  const [vlmModel, setVlmModel] = useState(config.vlmModel)
+  const [effort, setEffort] = useState<ReasoningEffort>(config.reasoningEffort)
+  const [showKey, setShowKey] = useState(false)
+  const [testing, setTesting] = useState<'' | 'llm' | 'vlm'>('')
+  const [notice, setNotice] = useState<{ kind: 'info' | 'error' | 'success'; text: string }>({ kind: 'info', text: '' })
+
+  const [dirty, setDirty] = useState(false)
+  const loading = !server.checked && !config.apiKey
+  let serverMatches = false
+  try { serverMatches = server.serverKeyConfigured && sameAiEndpoint(normalizeBaseUrl(baseUrl, true), server.defaultBaseUrl) }
+  catch { /* Incomplete address. Save will display the validation error. */ }
+  const missing = !apiKey.trim() && !serverMatches
+
+  useEffect(() => {
+    if (dirty) return
+    setBaseUrl(config.baseUrl)
+    setApiKey(config.apiKey)
+    setLlmModel(config.llmModel)
+    setVlmModel(config.vlmModel)
+    setEffort(config.reasoningEffort)
+  }, [dirty, config.baseUrl, config.apiKey, config.llmModel, config.vlmModel, config.reasoningEffort])
+
+  function changeAddress(next: string) {
+    setBaseUrl(next)
+    if (!apiKey.trim()) return
+    try {
+      if (sameAiEndpoint(normalizeBaseUrl(baseUrl, true), normalizeBaseUrl(next, true))) return
+    } catch { /* Incomplete URLs are not trusted destinations. */ }
+    setApiKey('')
+    setShowKey(false)
+    setNotice({ kind: 'info', text: '接口地址已改变，请为新地址填写密钥。保存前，原配置仍然有效。' })
+  }
+
+  function draftConfig() {
+    return {
+      baseUrl: normalizeBaseUrl(baseUrl, true),
+      apiKey: apiKey.trim(),
+      llmModel: llmModel.trim() || DEFAULT_AI_MODEL,
+      vlmModel: vlmModel.trim() || DEFAULT_AI_MODEL,
+      reasoningEffort: effort,
+    }
+  }
+
+  function save() {
+    try {
+      update(draftConfig())
+      setDirty(false)
+      setShowKey(false)
+      if (!missing) done?.()
+      setNotice({ kind: 'success', text: 'AI 模型配置已保存在当前浏览器。' })
+      toast('已保存 AI 模型配置。')
+    } catch (error) { setNotice({ kind: 'error', text: formatError(error) }) }
+  }
+
+  function removeKey() {
+    try {
+      clearKey()
+      setApiKey('')
+      setShowKey(false)
+      setNotice({ kind: 'info', text: '已清除当前浏览器保存的 API 密钥。' })
+      toast('已清除本机 API 密钥。')
+    } catch (error) { setNotice({ kind: 'error', text: formatError(error) }) }
+  }
+
+  async function testModality(modality: 'llm' | 'vlm') {
+    if (testing || missing || loading) return
+    setTesting(modality)
+    setNotice({ kind: 'info', text: modality === 'vlm' ? '正在测试 VLM 视觉识图连通性…' : '正在测试 LLM 文本连通性…' })
+    try {
+      const res = await testAiConnection(modality, draftConfig())
+      const label = modality === 'vlm' ? 'VLM 视觉识图' : 'LLM 文本'
+      setNotice({ kind: 'success', text: `${label}连通成功（${res.model} · ${res.elapsedMs} ms）：${res.reply}` })
+    } catch (error) {
+      setNotice({ kind: 'error', text: formatError(error) })
+    } finally {
+      setTesting('')
+    }
+  }
+
+  const keyStatus = loading ? '正在检查服务端配置…' : config.apiKey.trim()
+    ? '本机密钥已配置'
+    : canUseServerKey
+      ? '服务端已预置密钥'
+      : server.failed ? '预置状态未知' : '未配置密钥'
+
+  return <section className="card flow ai-settings" aria-label="AI 模型对接" onChangeCapture={() => {
+    setDirty(true)
+    setNotice({ kind: 'info', text: '' })
+  }}>
+    <div className="section-head">
+      <div>
+        {!done && <h2>AI 模型对接</h2>}
+        <p className="meta">测试会调用所填接口，可能产生费用。保存后，密钥仅存当前浏览器，不随备份导出。</p>
+      </div>
+      <Badge tone={hasKey ? 'teal' : ''}>{keyStatus}</Badge>
+    </div>
+    {server.failed && <p role="status">无法读取服务端配置，可使用本机密钥。<button className="text-button" type="button" onClick={() => void refreshStatus(true)}>重试检查</button></p>}
+    {dirty && <p role="status" className="meta">修改尚未保存。测试只使用表单内容，离开后仍使用已保存的配置。</p>}
+    <div className="fields two" inert={!!testing || loading}>
+      <label className="field">接口地址（Base URL）
+        <input aria-label="接口地址" value={baseUrl} onChange={e => changeAddress(e.target.value)} placeholder="https://api.deepseek.com" spellCheck={false} />
+      </label>
+      <label className="field">推理强度
+        <select aria-label="推理强度" value={effort} onChange={e => setEffort(e.target.value as ReasoningEffort)}>
+          <option value="low">均衡思考（默认推荐）</option>
+          <option value="none">极速直出（关闭思考）</option>
+          <option value="high">深度推理</option>
+          <option value="max">极限推理</option>
+        </select>
+      </label>
+      <label className="field">文本模型（LLM）
+        <input aria-label="文本模型" list="deepseek-models" value={llmModel} onChange={e => setLlmModel(e.target.value)} placeholder="deepseek-flash" spellCheck={false} />
+      </label>
+      <label className="field">视觉识图模型（VLM）
+        <input aria-label="视觉识图模型" list="deepseek-models" value={vlmModel} onChange={e => setVlmModel(e.target.value)} placeholder="deepseek-flash" spellCheck={false} />
+      </label>
+    </div>
+    <datalist id="deepseek-models">
+      <option value="deepseek-flash" />
+      <option value="deepseek-v4-pro" />
+    </datalist>
+    <label className="field">API 密钥
+      <div className="input-row" inert={!!testing || loading}>
+        <input type={showKey ? 'text' : 'password'} aria-label="API 密钥" autoComplete="off" spellCheck={false}
+          value={apiKey} onChange={e => setApiKey(e.target.value)}
+          placeholder={serverMatches ? '服务端已配置密钥，可填写个人密钥覆盖' : '填入当前接口的 API 密钥'} />
+        <button type="button" className="btn small" onClick={() => setShowKey(v => !v)}>{showKey ? '隐藏' : '显示'}</button>
+      </div>
+    </label>
+    {missing && !loading && notice.kind !== 'error' && <p className="meta" role={dirty || server.serverKeyConfigured ? 'alert' : undefined}>
+      {server.serverKeyConfigured ? '自定义 AI 接口地址需要单独填写密钥。' : '填写 API 密钥后可测试连接。'}
+    </p>}
+    <div className="actions wrap">
+      <button type="button" className="btn primary" disabled={!!testing || loading || (!!done && missing)} onClick={save}><Cpu size={16} />保存 AI 配置</button>
+      <button type="button" className="btn" disabled={!!testing || missing || loading} onClick={() => void testModality('llm')}><Sparkles size={16} />{testing === 'llm' ? '测试 LLM 中…' : '测试 LLM'}</button>
+      <button type="button" className="btn" disabled={!!testing || missing || loading} onClick={() => void testModality('vlm')}><Eye size={16} />{testing === 'vlm' ? '测试 VLM 中…' : '测试 VLM 识图'}</button>
+      {config.apiKey.trim() ? <button type="button" className="btn" disabled={!!testing} onClick={removeKey}>清除本机密钥</button>
+        : !!apiKey.trim() && <button type="button" className="btn" disabled={!!testing} onClick={() => {setApiKey(''); setShowKey(false); setNotice({kind:'info',text:''})}}>清空输入</button>}
+    </div>
+    <Notice kind={notice.kind} message={notice.text} />
+  </section>
 }

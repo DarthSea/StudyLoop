@@ -46,7 +46,7 @@ const clock = (seconds: number) => {
 }
 const stripData = ({ dataUrl: _dataUrl, ...ref }: NewImage): ImageRef => ref
 
-export function AttemptPage({ attempt }: { attempt: Attempt }) {
+export function AttemptPage({ attempt, fromResults }: { attempt: Attempt; fromResults?:boolean }) {
   const { state, apply, go, toast } = useApp()
   const questions = examQuestions(attempt)
   const [index, setIndex] = useState(Math.max(0, questions.findIndex(q => q.id === attempt.lastQuestionId)))
@@ -61,7 +61,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
   const [continuous,setContinuous]=useState(false)
   const scroll=useRef<HTMLDivElement>(null)
   const [syncReview,setSyncReview] = useState(connected && !!attempt.chatSource?.cloud && attempt.reviewOnExpiry!==false)
-  useEffect(() => { setSlot(document.getElementById('exam-controls')) }, [attempt.submittedAt])
+  useLayoutEffect(() => { setSlot(document.getElementById('exam-controls')) }, [attempt.submittedAt])
   useEffect(() => { if (attempt.submittedAt) { setConfirm(false); setClear(false) } },[attempt.submittedAt])
   useEffect(() => {
     const number = document.querySelector<HTMLElement>('.exam-tools .number[aria-current=true]')
@@ -204,7 +204,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
       const saved = next.attempts.find(a => a.id === attempt.id)!
       if (delivery && saved.delivery?.gradingId === delivery.gradingId) {
         void sendForReview(saved,apply,'confirm').catch(e=>toast(formatError(e),true))
-      } else toast('已交卷。可以导出答卷或手动批改。')
+      } else toast('已交卷，原答案已锁定。')
       if (!inPanel && document.fullscreenElement) void document.exitFullscreen().catch(()=>undefined)
     } catch (error) { setFailure(formatError(error)) }
     finally { setWorking(false) }
@@ -218,7 +218,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
   const total = hasParts ? q.parts.length : questions.length
   const done = hasParts ? answeredParts : questions.length-unanswered
   const controls = <div className="actions exam-controls">
-    {timed && !locked && <Badge tone={remaining < 60 ? 'rose' : ''}><Clock3 size={16}/>{clock(remaining)}</Badge>}
+    {timed && !locked && <Badge tone={remaining < 60 ? 'rose' : ''}><Clock3 size={16}/><span className="timer">{clock(remaining)}</span></Badge>}
     <FocusButton/>
     {!attempt.submittedAt && <button type="button" className="btn primary submit-answer" disabled={locked}
       onClick={()=>{window.dispatchEvent(new Event('studyloop-flush'));setConfirm(true)}}><Send size={15}/>交卷</button>}
@@ -335,7 +335,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
     <section className={'exam-sheet' + (attempt.submittedAt ? ' submitted' : '')} aria-label="试卷作答">
       <div className="exam-heading">
         <div className="exam-info">
-          {inkDemo ? <span className="meta">试写卷 · 仅保存在本机</span> : <button className="text-button back" onClick={()=>go(attempt.submittedAt ? 'results' : inPanel ? 'panel' : 'library/'+attempt.snapshot.subject.id)}>
+          {inkDemo ? <span className="meta">试写卷 · 仅保存在本机</span> : <button className="text-button back" onClick={()=>go(attempt.submittedAt ? fromResults?'results/'+attempt.id:'results' : inPanel ? 'panel' : 'library/'+attempt.snapshot.subject.id)}>
             <ChevronLeft size={15}/>{attempt.submittedAt ? '返回成绩与批改' : '返回题库'}
           </button>}
           {!inkDemo && <span className="meta">{attempt.mode==='exam'?'考试模式':'练习模式'}{attempt.snapshot.exam.demo?' · 示例题':''}</span>}
@@ -408,7 +408,7 @@ export function AttemptPage({ attempt }: { attempt: Attempt }) {
       </div>
       <div className="exam-foot">
         <SourceLabel attempt={attempt}/><small className="meta">{hintSummary(attempt)}</small>
-        <small className="save-indicator">{failure?'请检查保存状态':pending?'保存中…':attempt.submittedAt?'原答卷已保存':'已自动保存'}</small>
+        <small className="save-indicator" data-state={failure?'error':pending?'saving':'saved'}>{failure?'请检查保存状态':pending?'保存中…':attempt.submittedAt?'原答卷已保存':'已自动保存'}</small>
         <div className="actions">
           <button className="btn" disabled={index===0} onClick={()=>navigate(index-1)}>上一题</button>
           <button className="btn primary" disabled={index===questions.length-1} onClick={()=>navigate(index+1)}>下一题</button>
@@ -475,7 +475,7 @@ export function AnswerExport({ attempt, onResults=false }: { attempt: Attempt; o
   }
   const compact = onResults || Boolean(attempt.delivery)
   const actions = <div className="actions wrap">
-      <button className={compact ? 'btn small' : 'btn primary small'} disabled={busy} onClick={() => void run('copy')}><Clipboard size={16} />复制答卷与批改提示词</button>
+      <button className="btn small" disabled={busy} onClick={() => void run('copy')}><Clipboard size={16} />复制答卷与批改提示词</button>
       <button className="btn small" disabled={busy} onClick={() => void run('md')}><FileText size={16} />Markdown</button>
       <button className="btn small" disabled={busy} onClick={() => void run('json')}><FileJson size={16} />JSON</button>
       <button className="btn small" disabled={busy} onClick={() => go('print/' + attempt.id)}><Printer size={16} />PDF</button>

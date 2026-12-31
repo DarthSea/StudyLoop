@@ -1,5 +1,5 @@
 // <!-- Lucian UX/UI Prompt #047 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#047 -->
-import {useEffect,useLayoutEffect,useMemo,useRef,useState,useId} from 'react'
+import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import {daysFrom} from './subjects'
 import type {Row} from '../analytics'
 import {isAnswered} from '../model'
@@ -45,7 +45,6 @@ function resample(points:number[],count:number){
   })
 }
 export function Trend({rows,date}:{rows:Row[];date:Date}){
-  const gid='mist'+useId().replace(/[^a-zA-Z0-9_-]/g,'')
   const [cur,change]=useState(2)
   const seg=useRef<HTMLDivElement>(null)
   const line=useRef<SVGPathElement>(null)
@@ -53,7 +52,6 @@ export function Trend({rows,date}:{rows:Row[];date:Date}){
   const pct=useRef<HTMLSpanElement>(null)
   const area=useRef<SVGPathElement>(null)
   const dot=useRef<SVGCircleElement>(null)
-  const halo=useRef<SVGCircleElement>(null)
   const current=useRef(2)
   const data=useMemo(()=>periods.map(n=>series(rows,date,n)),[rows,date])
   const d=data[cur]
@@ -89,15 +87,14 @@ export function Trend({rows,date}:{rows:Row[];date:Date}){
       const path=curve(points),last=points[points.length-1]
       line.current.setAttribute('d',path)
       area.current!.setAttribute('d',path+'L350,150L0,150Z')
-      for(const c of [dot.current!,halo.current!]){
-        c.setAttribute('cx',String(last[0]));c.setAttribute('cy',String(last[1]))
-      }
+      dot.current!.setAttribute('cx',String(last[0]))
+      dot.current!.setAttribute('cy',String(last[1]))
       num.current!.textContent=d.count?v.toFixed(1)+'%':'—'
       pct.current!.textContent=Math.abs(p).toFixed(1)+' 个百分点'
     }
     function step(now:number){
       if(!t0)t0=now
-      const k=reduce.matches?1:Math.min(1,(now-t0)/750)
+      const k=reduce.matches?1:Math.min(1,(now-t0)/160)
       paint(k)
       if(k<1)raf=requestAnimationFrame(step)
     }
@@ -125,11 +122,9 @@ export function Trend({rows,date}:{rows:Row[];date:Date}){
     <span role="status" className="sr-only">{d.count?d.label+'，'+d.v.toFixed(1)+'%。'+d.description:'这段时间暂无已批改的试卷'}</span>
     <div className="u047-chart" aria-hidden="true" title={d.description}>
       <svg viewBox="0 0 350 150" preserveAspectRatio="xMidYMax meet" style={{visibility:d.count?'visible':'hidden'}}>
-        <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{stopColor:'var(--ux-accent)',stopOpacity:.28}}/><stop offset="1" style={{stopColor:'var(--ux-accent)',stopOpacity:0}}/></linearGradient></defs>
         <g className="u047-grid"><line x1="0" x2="350" y1="40" y2="40"/><line x1="0" x2="350" y1="85" y2="85"/></g>
-        <path className="u047-area" ref={area} fill={'url(#'+gid+')'}/>
+        <path className="u047-area" ref={area} fill="var(--ux-accent)" fillOpacity=".06"/>
         <path className="u047-line" ref={line}/>
-        <circle className="u047-halo" ref={halo} r="9"/>
         <circle className="u047-dot" ref={dot} r="5.5"/>
       </svg>
       {!d.count&&<p className="no-chart">这段时间还没有批改记录</p>}

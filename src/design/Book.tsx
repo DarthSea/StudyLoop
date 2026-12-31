@@ -53,50 +53,32 @@ export const Book=memo(function Book({subject,ordinal,small=false}:BookProps){
   const id=useId()
   const {title,subtitle,motif,hue,number}=bind(subject,ordinal)
   const {lines,size}=lettering(title)
-  const ref=(type:string)=>'url(#'+id+type+')'
   return <svg data-cloth={bindingTone(subject,ordinal)} className={'bound-volume ink-'+hue+(small?' reduced-volume':'')} viewBox="0 0 184 250" aria-hidden="true" focusable="false">
     <defs>
-      <linearGradient id={id+'back'}>
-        <stop stopColor="#101021" stopOpacity=".27"/><stop offset=".027" stopColor="#fff" stopOpacity=".2"/>
-        <stop offset=".063" stopColor="#fff" stopOpacity=".08"/><stop offset=".077" stopColor="#100822" stopOpacity=".21"/>
-        <stop offset=".087" stopColor="#100822" stopOpacity=".025"/><stop offset=".095" stopColor="#fff" stopOpacity=".16"/>
-        <stop offset=".105" stopColor="#fff" stopOpacity="0"/><stop offset=".984" stopColor="#fff" stopOpacity="0"/>
-        <stop offset="1" stopColor="#180e21" stopOpacity=".12"/>
-      </linearGradient>
-      {!small&&<>
-        <linearGradient id={id+'dye'} x2=".35" y2="1">
-          <stop stopColor="var(--cloth)"/><stop offset=".9" stopColor="var(--shade)"/>
-        </linearGradient>
-        <pattern id={id+'weft'} width="4" height="4" patternUnits="userSpaceOnUse">
-          <path d="M0 0v4M2 0v4M0 1h4M0 3h4" stroke="#fff" strokeOpacity=".25" strokeWidth=".62"/>
-          <path d="M0 2h4M1 0v4" stroke="#201419" strokeOpacity=".18" strokeWidth=".54"/>
-        </pattern>
-        <clipPath id={id+'crop'}><rect x="3" y="1" width="177" height="237" rx="4"/></clipPath>
-      </>}
+      <clipPath id={id+'crop'}><rect x="3" y="1" width="177" height="237" rx="2"/></clipPath>
     </defs>
-    <rect x="2" y="8" width="178" height="239" rx="5" fill="var(--rim)"/>
-    <path d="M7 228H179Q176 236 178 244H8Q4 243 7 228Z" fill="#efe9de" stroke="var(--rim)" strokeWidth="1"/>
-    <path d="M9 241H176M9 243H177" stroke="#9b8e7d" strokeOpacity=".58" strokeWidth=".66"/>
-    <rect x="2" y="1" width="178" height="237" rx="4.5" fill={small?'var(--cloth)':ref('dye')} stroke="var(--rim)" strokeWidth=".85"/>
+    <rect x="2" y="8" width="178" height="239" rx="2" fill="var(--rim)"/>
+    <path d="M7 228H179Q176 236 178 244H8Q4 243 7 228Z" fill="var(--surface)" stroke="var(--rim)" strokeWidth="1"/>
+    <path d="M9 241H176M9 243H177" stroke="var(--rim)" strokeOpacity=".58" strokeWidth=".66"/>
+    <rect x="2" y="1" width="178" height="237" rx="2" fill="var(--cloth)" stroke="var(--rim)" strokeWidth=".85"/>
     {small?<Stamp motif={motif}/>:<>
       <g clipPath={'url(#'+id+'crop)'}>
         <Engraving motif={motif}/>
-        <rect x="2" y="1" width="178" height="238" fill={ref('weft')} opacity=".53"/>
       </g>
       <g fill="currentColor">
         <g transform="translate(24 14)" fill="none" stroke="currentColor" strokeWidth="1.9">
           <path d="M10 6C6-1 0 0 0 6s6 6 10 0 10-6 10 0-6 6-10 0Z"/>
         </g>
-        <text x="49" y="23.4" fontSize="9.7" fontWeight="650" letterSpacing=".85">StudyLoop</text>
-        <text x="166" y="24" textAnchor="end" fontSize="13" fontFamily="Georgia,serif" letterSpacing=".85">{number}</text>
+        <text x="49" y="23.4" fontSize="9.7" fontWeight="550" letterSpacing=".85">StudyLoop</text>
+        <text x="166" y="24" textAnchor="end" fontSize="13" fontFamily="var(--mono)" letterSpacing=".85">{number}</text>
         <path d="M24 32h142" fill="none" stroke="currentColor" strokeOpacity=".57" strokeWidth=".82"/>
-        {lines.map((s,i)=><text key={i} x="23.5" y={lines.length>1?57+i*24:65} fontSize={size} fontWeight="bold"
-          letterSpacing={size>=25?1.1:0} fontFamily="var(--book-font)">{s}</text>)}
-        {subtitle&&lines.length===1&&<text x="25" y="83" fontFamily="Georgia, 'Times New Roman', serif" fontSize="11.8" letterSpacing=".16">{subtitle}</text>}
+        {lines.map((s,i)=><text key={i} x="23.5" y={lines.length>1?57+i*24:65} fontSize={size} fontWeight="600"
+          letterSpacing="0" fontFamily="var(--book-font)">{s}</text>)}
+        {subtitle&&lines.length===1&&<text x="25" y="83" fontFamily="var(--mono)" fontSize="11.8" letterSpacing=".16">{subtitle}</text>}
       </g>
     </>}
-    <rect x="2" y="1" width="178" height="237" rx="4.5" fill={ref('back')}/>
+    <path d="M13 2V236" stroke="var(--foil)" strokeOpacity=".85" strokeWidth="2"/>
     <path d="M5 236.2H177" stroke="var(--rim)" strokeOpacity=".48" strokeWidth="1.8"/>
-    <path d="M6 3H176" stroke="#fff" strokeOpacity=".26" strokeWidth="1.3"/>
+    <path d="M6 3H176" stroke="var(--cloth-end)" strokeOpacity=".55" strokeWidth="1.3"/>
   </svg>
 })

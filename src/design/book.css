@@ -1,19 +1,34 @@
-/* Clothbound subjects. The same selectors are used on the shelf, in search and in the filter. */
-.bound-volume{
-  display:block;width:100%;height:auto;flex:none;color:var(--print);
-  filter:drop-shadow(0 1px 1px #1f15251c) drop-shadow(2px 7px 5px light-dark(#21103925,#05040b65));
+/* data-cloth is shared by the shelf, SVG miniatures and subject markers.
+   The older ink classes still identify a stock when shown on their own. */
+[data-cloth=azure],:where(.ink-blue,.ink-ocean){
+  --cloth-paper:light-dark(#eaf3ff,#132238);--cloth-end:light-dark(#bfdbfe,#254770);
+  --cloth-ink:light-dark(#0c2d57,#deefff);--cloth-accent:light-dark(#0071e3,#69baff)
 }
-.ink-violet,[data-palette=jade] .ink-pine{--cloth:#7863ac;--shade:#473574;--print:#fffaf3;--foil:#ffd89b;--rim:#382b55}
-.ink-pine,[data-palette=jade] .ink-violet{--cloth:#35776f;--shade:#15504c;--print:#fffbed;--foil:#e7cb8b;--rim:#193831}
-.ink-blue{--cloth:#d9e9f6;--shade:#a5c4e1;--print:#19395c;--foil:#4f7dab;--rim:#6285a6}
-.ink-sand{--cloth:#f5e4c9;--shade:#e7ba82;--print:#66381f;--foil:#b8642e;--rim:#9b6640}
-.ink-rose{--cloth:#f3dbda;--shade:#d7a1ae;--print:#642941;--foil:#a0395d;--rim:#995e71}
-.ink-ocean{--cloth:#366381;--shade:#203553;--print:#ecfafd;--foil:#f0cfa8;--rim:#1f3044}
-.ink-sage{--cloth:#dcebd6;--shade:#a5c7ac;--print:#1b4538;--foil:#256e52;--rim:#54876e}
-.ink-ochre{--cloth:#ede7d0;--shade:#e5cc8c;--print:#523f19;--foil:#846421;--rim:#806a38}
-.ink-indigo{--cloth:#46568b;--shade:#26244f;--print:#f4f3ff;--foil:#fbce9a;--rim:#221e49}
-.ink-claret{--cloth:#9d5d6d;--shade:#6f3344;--print:#fff2e5;--foil:#edc691;--rim:#511b30}
-.reduced-volume{width:30px;filter:drop-shadow(0 2px 1px #140c2724)}
+[data-cloth=slate],:where(.ink-indigo){
+  --cloth-paper:light-dark(#ecfeff,#0e2530);--cloth-end:light-dark(#bae6fd,#235064);
+  --cloth-ink:light-dark(#0e3a53,#d6f6ff);--cloth-accent:light-dark(#0284c7,#56d6fa)
+}
+[data-cloth=honey],:where(.ink-sand,.ink-ochre){
+  --cloth-paper:light-dark(#fffbeb,#271f12);--cloth-end:light-dark(#fde68a,#5a4421);
+  --cloth-ink:light-dark(#452606,#fff0c9);--cloth-accent:light-dark(#d97706,#fbbf52)
+}
+[data-cloth=fern],[data-cloth=moss],:where(.ink-pine,.ink-sage){
+  --cloth-paper:light-dark(#ecfdf5,#122622);--cloth-end:light-dark(#a7f3d0,#225143);
+  --cloth-ink:light-dark(#083d2d,#cffcec);--cloth-accent:light-dark(#059669,#49dbb1)
+}
+[data-cloth=clay],:where(.ink-rose,.ink-claret){
+  --cloth-paper:light-dark(#fff1f2,#311b1c);--cloth-end:light-dark(#fecdd3,#693437);
+  --cloth-ink:light-dark(#4c1022,#ffe2df);--cloth-accent:light-dark(#e11d48,#ff918b)
+}
+[data-cloth=iris],[data-cloth=lilac],:where(.ink-violet){
+  --cloth-paper:light-dark(#f3f6fa,#1a202c);--cloth-end:light-dark(#cbd5e1,#3c4b60);
+  --cloth-ink:light-dark(#0f172a,#edf5ff);--cloth-accent:light-dark(#334155,#a5c3e3)
+}
+.bound-volume{
+  display:block;width:100%;height:auto;flex:none;color:var(--cloth-ink);
+  --cloth:var(--cloth-paper);--rim:var(--cloth-end);--print:var(--cloth-ink);--foil:var(--cloth-accent)
+}
+.reduced-volume{width:30px}
 .mist .book-cover{display:grid;place-items:center}
 .book-cover .reduced-volume{height:100%;width:auto;max-width:100%}
 .u031 .volume-flag{display:grid;place-items:center;width:30px;flex:none}

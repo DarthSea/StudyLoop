@@ -9,7 +9,7 @@
 .archive-row .grade-score{margin-left:auto;text-align:right;min-width:55px}
 .archive-row .grade-score>b{font-size:15px}
 .archive-row .btn{margin-left:15px;gap:6px}
-.miss-row>strong{display:block;margin:8px 0 11px;font-weight:600}
+.miss-row>strong{display:block;margin:8px 0 11px;font-weight:580}
 .review-card .seg button{padding:6px 11px;font-size:12px}
 .miss-row .memo{border-left:2px solid var(--line);padding-left:8px;font-size:13px;margin-bottom:8px;color:var(--muted);white-space:pre-wrap}
 .miss-row .btn{padding:6px 10px;font-size:12px;min-height:33px}
@@ -17,9 +17,9 @@
 .cover-slot{width:83px;flex:none}
 .relay-cover b{font-family:var(--book-font);font-size:20px}
 .relay-cover p{margin:2px 0 7px;font-size:14px}
-.relay-card progress{width:100%;display:block;border:0;background:var(--hover);height:7px;margin-top:9px;accent-color:var(--primary);border-radius:6px}
-.relay-card progress::-webkit-progress-bar{background:var(--hover);border-radius:6px}
-.relay-card progress::-webkit-progress-value{border-radius:6px;background:var(--primary)}
+.relay-card progress{width:100%;display:block;border:0;background:var(--hover);height:7px;margin-top:9px;accent-color:var(--primary);border-radius:4px}
+.relay-card progress::-webkit-progress-bar{background:var(--hover);border-radius:4px}
+.relay-card progress::-webkit-progress-value{border-radius:4px;background:var(--primary)}
 .next-question small,.receipt-ok{display:flex;align-items:center;gap:6px}
 .next-question p{margin-top:5px;font-weight:550}
 .relay-actions{display:grid;gap:10px;grid-template-columns:1.2fr 1fr}
@@ -29,7 +29,7 @@
 .grade-meta{font-size:13px;color:var(--muted);line-height:2}
 .lab .u433.archive-option{display:block;height:auto;width:auto}
 .lab .archive-option .u433-g{width:100%}
-.lab .archive-option .u433-row{position:relative;gap:8px;font-size:14px;font-weight:500}
+.lab .archive-option .u433-row{position:relative;gap:8px;font-size:14px;font-weight:520}
 .lab .archive-option .u433-in{pointer-events:auto;z-index:1;top:0;right:0;width:54px;height:32px;cursor:pointer}
 .lab .archive-option .u433-sw{--ux-surface-3:var(--line)}
 .lab .archive-option .u433-in:focus-visible+.u433-sw{outline:2px solid var(--primary);outline-offset:3px}
@@ -72,7 +72,7 @@
 .record-grid .caption .text-link{flex:none}
 .record-grid .show-more{margin:14px auto 0}
 .miss-row .title-row{margin-top:12px}
-.miss-row .miss-prompt{font-weight:600;margin:8px 0 11px;max-height:5em;overflow:auto}
+.miss-row .miss-prompt{font-weight:580;margin:8px 0 11px;max-height:5em;overflow:auto}
 .miss-row .miss-prompt p{margin:0}
 .miss-row .memo{margin-top:12px}
 .miss-row .detail{flex-wrap:wrap}

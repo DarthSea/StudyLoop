@@ -4,7 +4,7 @@ import {childLabel,levels,type Branch} from './catalog'
 import {arrange,fit,limit,origin,type Camera} from './layout'
 import {connect,routeFor,type Kind,type Edge} from './paths'
 import {readPosition,remember} from './client'
-import {Insignia,Rosette} from './Insignia'
+import {Insignia} from './Insignia'
 import {useMotion} from './useMotion'
 
 const kindLabel={directory:'目录',prerequisite:'前置 → 后续',related:'关联'}
@@ -223,7 +223,6 @@ export default function Graph({focus,selected,visit,up}:{focus:Branch,selected?:
               if(dx||dy)move({...camera,x:camera.x+dx,y:camera.y+dy})
             }} onBlur={()=>setHover(undefined)}
             onClick={()=>central?home():browse(node)}>
-            {central&&<Rosette/>}
             <span className="at-symbol"><Insignia title={node.title} index={node.index}
               subject={node.depth===0?{id:node.id,name:node.title}:undefined}/></span>
             <span className="at-caption">

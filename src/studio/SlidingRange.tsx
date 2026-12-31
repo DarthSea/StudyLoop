@@ -32,11 +32,11 @@ export function SlidingRange({label,items,current,choose,panelId,rows}:Props){
     const animations:Animation[]=[]
     // Never duplicate active inputs, dialog IDs or task controls. Animate only the incoming visible rows.
     for(const [i,row] of Array.from(box.querySelectorAll<HTMLElement>(rows)).slice(0,8).entries()){
-      const delay=45*i
+      const delay=3*i
       if(row.getBoundingClientRect().top>innerHeight)continue
-      animations.push(row.animate([{transform:'translateX('+(dir*70)+'%)'},{transform:'none'}],{
-        fill:'backwards',delay,duration:550,easing:getComputedStyle(row).getPropertyValue('--ux-spring').trim()||'cubic-bezier(.34,1.45,.64,1)'}))
-      animations.push(row.animate([{opacity:0},{opacity:1}],{fill:'backwards',delay,duration:350,easing:'cubic-bezier(.2,.8,.2,1)'}))
+      animations.push(row.animate([{transform:'translateX('+(dir*8)+'px)'},{transform:'none'}],{
+        fill:'backwards',delay,duration:160,easing:getComputedStyle(row).getPropertyValue('--ux-ease').trim()||'cubic-bezier(.16,1,.3,1)'}))
+      animations.push(row.animate([{opacity:0},{opacity:1}],{fill:'backwards',delay,duration:160,easing:'cubic-bezier(.16,1,.3,1)'}))
     }
     return ()=>animations.forEach(a=>a.cancel())
   },[current,rows,panelId])

@@ -1,58 +1,56 @@
 /* The paper is stable while inputs, scratch work and the solver are active. */
-.room .exam-heading .exam-info h1:not(.crumb-label){font-size:clamp(21px,1.9vw,29px);font-weight:690;letter-spacing:-.035em}
+.room .exam-heading .exam-info h1:not(.crumb-label){font-size:clamp(21px,1.9vw,29px);font-weight:600;letter-spacing:0}
 .room .exam-heading .exam-progress{padding-bottom:3px}
 .room .exam-heading .exam-progress progress{height:5px}
-.room .exam-sheet .exam-tools .number{border-radius:9px;border-color:var(--room-stroke)}
-.room .exam-tools .write-modes,.room .ink-layout{background:var(--room-wash);border-radius:11px}
-.room .exam-tools .write-modes button,.room .ink-layout button{border-radius:8px}
-.room .exam-sheet .exam-spread{border:0;background:transparent;gap:15px;overflow:visible}
-.room .exam-sheet .exam-pane{position:relative;border:1px solid var(--room-stroke);border-radius:17px;box-shadow:var(--room-shadow);background:var(--surface);overflow:hidden}
-.room .exam-sheet .exam-pane>header{min-height:49px;border-color:var(--room-grid)}
-.room .exam-sheet .exam-pane>header strong{font-size:16px;font-weight:680}
-.room .exam-sheet .question-pane>header{background:linear-gradient(95deg,var(--blue-bg),var(--surface))}
-.room .exam-sheet .answer-pane>header{background:linear-gradient(95deg,var(--room-wash),var(--surface))}
-.room .exam-sheet .question-pane{background:linear-gradient(157deg,var(--surface) 37%,color-mix(in srgb,var(--blue-bg) 51%,var(--surface)))}
-.room .exam-sheet .answer-pane{background:linear-gradient(157deg,var(--surface) 38%,color-mix(in srgb,var(--room-wash) 55%,var(--surface)))}
-.room .exam-sheet .exam-spread:not(.ink-spread) .question-pane .pane-scroll>.markdown{font-size:17px;line-height:1.9;color:var(--heading)}
-.room .question-pane .markdown .katex-display{background:color-mix(in srgb,var(--blue-bg) 73%,var(--surface));border:1px solid var(--room-grid);border-radius:12px;padding:15px;overflow-x:auto;font-size:1.12em}
-.room .question-kicker{color:var(--blue-text);font-weight:620}
-.room .exam-sheet .ink-bar:has(+.ink-spread){border:1px solid var(--room-stroke);border-radius:12px;margin:0;box-shadow:0 2px 5px var(--room-tint)}
-.room .exam-sheet .ink-spread{border-radius:16px}
-.room .exam-sheet .exam-foot .btn{border-radius:10px}
-.room .exam-sheet .exam-foot .save-indicator{color:var(--teal-text)}
-.room .exam-sheet .exam-foot .save-indicator:before{display:inline-block;content:"";vertical-align:middle;width:6px;height:6px;border-radius:100%;background:currentColor;margin-right:6px}
+.room .exam-sheet .exam-tools .number{border-radius:3px;border-color:var(--room-stroke)}
+.room .exam-tools .write-modes,.room .ink-layout{background:var(--soft);border-radius:4px}
+.room .exam-tools .write-modes button,.room .ink-layout button{border-radius:4px}
+.room .exam-sheet .exam-spread{gap:1px;background:var(--border);border:1px solid var(--border);border-radius:4px;overflow:hidden}
+.room .exam-sheet .exam-pane{position:relative;border:0;border-radius:0;box-shadow:none;background:var(--surface);overflow:hidden}
+.room .exam-sheet .exam-pane>header{min-height:49px;background:var(--soft);border-color:var(--border)}
+.room .exam-sheet .exam-pane>header strong{font-size:16px;font-weight:580}
+.room .exam-sheet .exam-spread:not(.ink-spread) .question-pane .pane-scroll>.markdown{font-size:16.5px;line-height:1.8;color:var(--text)}
+.room .question-pane .markdown .katex-display{background:var(--soft);border:1px solid var(--room-grid);border-radius:4px;padding:15px;overflow-x:auto;font-size:1.12em}
+.room .question-kicker{color:var(--muted);font-weight:580}
+.room .exam-sheet .ink-bar:has(+.ink-spread){border:1px solid var(--room-stroke);border-radius:4px;margin:0}
+.room .exam-sheet .ink-spread{border-radius:4px}
+.room .exam-sheet .exam-foot .btn{border-radius:4px}
+.room .exam-sheet .exam-foot .save-indicator{white-space:nowrap;color:var(--teal-text);--dot:var(--teal-dot)}
+.room .exam-sheet .exam-foot .save-indicator[data-state=saving]{color:var(--blue-text);--dot:var(--blue-dot)}
+.room .exam-sheet .exam-foot .save-indicator[data-state=error]{color:var(--rose-text);--dot:var(--rose-dot)}
+.room .exam-sheet .exam-foot .save-indicator::before{display:inline-block;content:"";vertical-align:middle;width:6px;height:6px;border-radius:50%;background:var(--dot);margin-right:6px}
 .room .exam-sheet .sub-question{border-color:var(--room-grid)}
 .room .exam-sheet .part-title{line-height:1.65}
-.room .exam-sheet .part-title>strong{color:var(--primary)}
-.room .exam-sheet .part-title>strong:first-child{font-weight:670}
+.room .exam-sheet .part-title>strong{color:var(--heading)}
+.room .exam-sheet .part-title>strong:first-child{font-weight:580}
 .room .exam-sheet :is(.editor,.edit-tools,.upload-btn,.ink-paper){border-color:var(--room-stroke)}
-.room .exam-sheet .ink-paper{border-radius:11px}
+.room .exam-sheet .ink-paper{border-radius:4px}
 .room .exam-sheet .editor textarea{font-size:16px;line-height:1.8}
 .room .room-answers{width:100%;padding:2px}
 .room .room-answers .u015-grp{display:flex;flex-direction:column;gap:12px;position:relative}
-.room .exam-pane .room-answers .u015-opt{padding:14px 16px;transition:transform .4s var(--ux-spring),box-shadow .3s var(--ux-ease);gap:14px;border-radius:22px;height:auto;border:0;text-align:left;color:var(--heading);background:var(--surface);box-shadow:0 0 0 1px var(--room-stroke);overflow:visible}
-.room .exam-pane .room-answers[data-multiple=false] .u015-opt.chosen{box-shadow:none;background:var(--surface)}
+.room .exam-pane .room-answers .u015-opt{padding:14px 16px;transition:transform 160ms var(--ux-ease),box-shadow 160ms var(--ux-ease);gap:14px;border-radius:4px;height:auto;border:0;text-align:left;color:var(--heading);background:var(--surface);box-shadow:0 0 0 1px var(--room-stroke);overflow:visible}
+.room .exam-pane .room-answers[data-multiple=false] .u015-opt.chosen{box-shadow:none;background:var(--soft)}
 .room .room-answers .u015-opt:hover:not(:disabled){box-shadow:0 0 0 1px var(--line);background:var(--soft)}
 .room .room-answers .u015-opt:active:not(:disabled){transform:scale(.98)}
 .room .room-answers .u015-opt:focus-visible{outline:2px solid var(--primary);outline-offset:4px}
-.room .room-answers .u015-ic{background:var(--room-wash);color:var(--primary);font:680 17px/1 var(--body-font)}
+.room .room-answers .u015-ic{background:var(--surface);border:1px solid var(--line);color:var(--text);font:550 17px/1 var(--mono)}
 .room .room-answers .chosen .u015-ic{background:var(--primary);color:var(--primary-fg)}
 .room .room-answers .chosen .u015-txt{color:var(--heading)}
-.room .room-answers .u015-txt .markdown{line-height:1.6;font-size:16px;overflow-wrap:anywhere;min-width:0}
+.room .room-answers .u015-txt .markdown{line-height:1.8;font-size:16px;overflow-wrap:anywhere;min-width:0}
 .room .room-answers .u015-txt .markdown .katex{font-size:1.2em}
-.room .room-answers[data-multiple=true] .u015-dot{border-radius:7px;display:grid;place-items:center}
+.room .room-answers[data-multiple=true] .u015-dot{border-radius:4px;display:grid;place-items:center}
 .room .room-answers[data-multiple=true] .chosen .u015-dot{background:var(--primary);color:var(--primary-fg);box-shadow:none}
-.room .exam-pane .room-answers[data-multiple=true] .u015-opt.chosen{box-shadow:0 0 0 2px var(--primary);background:linear-gradient(130deg,var(--select),var(--surface))}
-.room .exam-sheet .sl-hint{margin:16px 0 12px;border-color:color-mix(in srgb,var(--amber-text) 24%,var(--room-grid));border-radius:13px;background:linear-gradient(110deg,color-mix(in srgb,var(--amber-bg) 68%,var(--surface)),var(--surface))}
-.room .sl-hint-toggle{font-size:14px;color:var(--amber-text);padding:12px 15px}
-.room .sl-hint-toggle strong{font-weight:650}
+.room .exam-pane .room-answers[data-multiple=true] .u015-opt.chosen{box-shadow:0 0 0 1px var(--primary);background:var(--soft)}
+.room .exam-sheet .sl-hint{margin:16px 0 12px;border:1px solid var(--border);border-left:2px solid var(--heading);border-radius:4px;background:var(--surface)}
+.room .sl-hint-toggle{font-size:14px;color:var(--text);padding:12px 15px}
+.room .sl-hint-toggle strong{font-weight:580}
 .room .sl-hint-toggle>span{color:var(--muted);opacity:1}
-.room .sl-hint-toggle>svg:last-child{transition:transform .18s var(--ux-ease)}
+.room .sl-hint-toggle>svg:last-child{transition:transform 160ms var(--ux-ease)}
 .room .sl-hint-content{padding:0 15px 15px;gap:12px}
 .room .sl-hint-steps{gap:8px}
 .room .sl-hint-steps .btn{font-size:13px;background:var(--surface);border-color:var(--room-stroke);min-height:34px;padding:6px 10px}
 .room .sl-hint-steps .btn.active{color:var(--primary);border-color:var(--primary);background:var(--select)}
-.room .sl-hint-content .markdown{border-left:3px solid color-mix(in srgb,var(--amber-text) 65%,transparent);padding-left:14px}
+.room .sl-hint-content .markdown{padding:4px 0}
 .room .sl-hint-content .actions>.text-button{font-size:13px;color:var(--muted)}
 .room .sl-hint button:focus-visible{outline-offset:-3px}
 .room .lab .record-jacket{display:block;min-width:56px;width:68px;flex:none}
@@ -63,17 +61,17 @@
 }
 @media(max-height:810px),(max-width:980px){
  .room .exam-pane .room-answers .u015-opt{padding:9px 12px;gap:10px;min-height:48px}
- .room .room-answers .u015-ic{height:32px;width:32px;font-size:15px;border-radius:10px}
+ .room .room-answers .u015-ic{height:32px;width:32px;font-size:15px;border-radius:3px}
  .room .room-answers .u015-dot{width:21px;height:21px}
  .room .exam-sheet .exam-pane>header{min-height:39px}
- .room .exam-sheet .exam-spread{gap:10px}
 }
 @media(max-width:660px){
+ .room .exam-foot>.meta{text-wrap:balance;line-height:1.45;font-size:12px}
+ .room .exam-foot .save-indicator{font-size:12px}
+ .room .exam-foot{gap:6px}
  .room .exam-sheet .exam-pane>header{min-height:35px}
  .room .exam-sheet .exam-pane>header strong{font-size:14px}
- .room .exam-sheet .exam-spread{gap:7px}
  .room .exam-heading .exam-info h1:not(.crumb-label){font-size:18px}
- .room .exam-sheet .exam-pane{border-radius:11px}
  .room .sl-hint-steps .btn{font-size:12px;padding:5px 7px}
  .room .exam-sheet .exam-spread:not(.ink-spread) .question-pane .pane-scroll>.markdown{font-size:16px}
 }

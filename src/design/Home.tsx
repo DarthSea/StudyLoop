@@ -10,17 +10,17 @@ import {Scope} from './Scope'
 import {Trend} from './Trend'
 import {Popup} from './Popup'
 import {Cover} from './Shelf'
-import {onSite} from '../reviewProtocol'
+import {directAi,onSite} from '../reviewProtocol'
+import {useReadings} from '../studio/Progress'
 import {Volumes} from '../studio/Volumes'
 const Today=import.meta.env.MODE==='hosted'?lazy(()=>import('../learning/Planner').then(m=>({default:m.Today}))):null
-function PaperRow({paper,draft}:{paper:Paper;draft?:Attempt}){
+function PaperRow({paper,draft,recent}:{paper:Paper;draft?:Attempt;recent?:Attempt}){
   const {state,go}=useApp()
   const subject=state.subjects.find(s=>s.id===paper.subjectId)?.name
   const count=paper.questions.length
   const done=draft?.snapshot.exam.questions.filter(q=>isAnswered(draft.answers[q.id])).length
-  const recent=state.attempts.findLast(a=>a.examId===paper.id&&a.submittedAt&&!a.retryOf)
   const graded=recent&&latestGrade(state,recent.id)
-  const open=()=>go(draft?'attempt/'+draft.id:'library/'+paper.subjectId+'?paper='+paper.id)
+  const open=()=>go(draft?'attempt/'+draft.id:recent?'results/'+recent.id:'library/'+paper.subjectId+'?paper='+paper.id)
   return <button className="shelf-row" onClick={open}>
     <Cover subject={paper.subjectId}/>
     <span className="shelf-text"><strong title={paper.title}>{paper.title}</strong>
@@ -28,9 +28,9 @@ function PaperRow({paper,draft}:{paper:Paper;draft?:Attempt}){
     </span>
     <span className={'shelf-status '+(draft?'ongoing':recent?'finished':'idle')}>
       {draft?<><span className="small-progress"><span style={{width:100*done!/draft.snapshot.exam.questions.length+'%'}}/></span>{done} / {draft.snapshot.exam.questions.length}</>:
-       recent?<><CircleCheck size={14}/>{graded?'已批改':'已交卷'}</>:<>未开始</>}
+       recent?<><CircleCheck size={14}/>{graded?'已批改':'待批改'}</>:<>未开始</>}
     </span>
-    <span className="shelf-action">{draft?'继续作答':recent?'重新练习':'开始练习'}<ChevronRight size={15}/></span>
+    <span className="shelf-action">{draft?'继续作答':recent?graded?'查看成绩':'前往批改':'开始练习'}<ChevronRight size={15}/></span>
   </button>
 }
 
@@ -119,7 +119,10 @@ export function Home({today,scene}:{today:Date;scene:boolean}){
   const attempts=state.attempts.filter(a=>!subject||a.snapshot.subject.id===subject).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))
   const history=attempts.filter(a=>withinDays(a.submittedAt??a.updatedAt,filter.days))
   const drafts=attempts.filter(a=>!a.submittedAt)
+  const readings=useReadings(state)
   const latest=drafts[0]
+  const waiting=attempts.find(a=>a.submittedAt&&!latestGrade(state,a.id))
+  const next=latest??waiting??attempts[0]
   const answered=latest?.snapshot.exam.questions.filter(q=>isAnswered(latest.answers[q.id])).length
   const library=subject?'library/'+subject:'library'
   const topics=data.topics.filter(t=>t.status==='需巩固'||t.status==='优先复习')
@@ -135,22 +138,23 @@ export function Home({today,scene}:{today:Date;scene:boolean}){
         {scene&&<div className="morning etched-hills" aria-hidden="true"><Landscape/></div>}
         <div className="desk-body">
           <span className="room-day"><CalendarDays size={15}/><time dateTime={dayKey(today)}>{today.getMonth()+1} 月 {today.getDate()} 日　星期{'日一二三四五六'[today.getDay()]}</time></span>
-          <h1 aria-label={'学习仪表盘 · '+greeting(today.getHours())}>把学习，<br/>变成一件从容的事。</h1>
+          <h1 aria-label={'学习仪表盘 · '+greeting(today.getHours())}>{greeting(today.getHours())}</h1>
           {latest?<p title={latest.snapshot.exam.title}>{latest.snapshot.exam.title}<span>已答 {answered} / {latest.snapshot.exam.questions.length} 题</span></p>:
+            next?<p title={next.snapshot.exam.title}>{next.snapshot.exam.title}<span>{waiting?'待批改':'已批改'}</span></p>:
             <p>{papers.length?'选一份试卷，开始今天的练习。':'导入一份试卷，开始今天的练习。'}</p>}
           <div className="desk-actions">
-            <button className="btn primary" onClick={()=>go(latest?'attempt/'+latest.id:library)}>{latest?'继续作答':'打开题库'}<ArrowRight size={16}/></button>
+            <button className="btn primary" onClick={()=>go(latest?'attempt/'+latest.id:next?'results/'+next.id:library)}>{latest?'继续作答':waiting?'前往批改':next?'查看成绩':'打开题库'}<ArrowRight size={16}/></button>
             <button className="btn import-demo" onClick={()=>go('import')}><Upload size={16}/>导入试卷</button>
+            {directAi&&<button className="btn ai-entry" onClick={()=>go('import?tab=ai')}>AI 出题与拍题</button>}
           </div>
         </div>
-        {scene&&<div aria-hidden="true" className="desk-books"><i/><i/><i/><i/><i/></div>}
+        {scene&&<div aria-hidden="true" className="desk-books"><i data-cloth="azure"/><i data-cloth="honey"/><i data-cloth="fern"/><i data-cloth="clay"/><i data-cloth="slate"/></div>}
       </section>
       {onSite&&Today&&<Suspense fallback={<div className="desk-today">正在读取今日学习清单…</div>}><Today day={dayKey(today)}/></Suspense>}
     </div>
-    <Volumes hosted={onSite}/>
     <section className="study-counts" aria-label="学习概览">
       {stats.map(({name,value,unit,icon:Icon,tone,click,hint})=><button key={name} className={'count '+tone} onClick={click} title={hint}>
-        <span className="count-icon"><Icon size={23} strokeWidth={1.75}/></span>
+        <span className="count-icon"><Icon size={18} strokeWidth={1.65}/></span>
         <span className="count-data"><span>{name}{name==='答题正确率'&&<ChartSpline size={14}/>}</span>
           <strong>{value}<small>{unit}</small></strong>
         </span>
@@ -160,6 +164,7 @@ export function Home({today,scene}:{today:Date;scene:boolean}){
       <button className="text-button" onClick={()=>open('scope')}>{scope?.name??'全部科目'} · {periods.find(p=>p[0]===filter.days)?.[1]}</button>
       <button className="text-button" onClick={()=>setFilter(emptyScope)}>清除筛选</button>
     </div>}
+    <Volumes hosted={onSite}/>
     <div className="home-columns">
       <section className="mist-block shelf">
         <div className="block-head">
@@ -173,7 +178,7 @@ export function Home({today,scene}:{today:Date;scene:boolean}){
           </div>
         </div>
         <div className="shelf-list">
-          {papers.slice(0,4).map(p=><PaperRow key={p.id} paper={p} draft={drafts.find(a=>a.examId===p.id&&!a.retryOf)}/>)}
+          {papers.slice(0,4).map(p=><PaperRow key={p.id} paper={p} draft={readings.get(p.id)?.draft} recent={readings.get(p.id)?.record}/>)}
           {!papers.length&&<div className="quiet-space"><BookOpen size={21}/>当前科目还没有试卷</div>}
         </div>
       </section>

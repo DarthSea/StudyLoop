@@ -1,3 +1,4 @@
+import {visualChecks} from './visual-checks.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {join} from 'node:path'
@@ -17,7 +18,7 @@ test('手写输入 · 默认触屏翻页、切换手指书写、压感笔、独�
   const toggle=p.getByRole('switch',{name:'手指书写'})
   const marked=()=>canvas.evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v=>v!==0))
   const shot=async name=>{
-    await p.evaluate(()=>document.fonts.ready)
+    assert.deepEqual(await p.evaluate(visualChecks),[],name)
     if(process.env.STUDYLOOP_SHOTS)await p.screenshot({path:join(process.env.STUDYLOOP_SHOTS,name+'.png'),animations:'disabled'})
   }
   async function draw(points,pen=false){
@@ -53,6 +54,9 @@ test('手写输入 · 默认触屏翻页、切换手指书写、压感笔、独�
   await click(p,'撤销笔迹')
   assert.ok(!await marked())
   await toggle.check()
+  // Chromium publishes touch-action to the compositor on the next frame.
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('canvas.ink-canvas')).touchAction==='none')
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
   await draw(two)
   assert.ok(await marked())
   await click(p,'撤销笔迹')
@@ -81,8 +85,15 @@ test('手写输入 · 默认触屏翻页、切换手指书写、压感笔、独�
   await p.getByRole('radio',{name:/B.*8 条/}).click()
   await p.locator('.scratch-saving').waitFor({state:'hidden'})
   await p.emulateMedia({colorScheme:'dark'})
-  await p.locator('.swatches [data-swatch=jade]').click()
+  await p.locator('.swatches [data-swatch=black]').click()
+  await p.locator('html[data-palette=black][data-scheme=dark]').waitFor()
+  assert.match(await canvas.evaluate(c=>getComputedStyle(c).filter),/invert/)
   await shot('02-选择题与草稿')
+  assert.equal(await p.locator('.u015-opt.chosen .u015-ic').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(41, 151, 255)')
+  await p.locator('.swatches [data-swatch=white]').click()
+  await p.locator('html[data-palette=white][data-scheme=light]').waitFor()
+  assert.equal(await canvas.evaluate(c=>getComputedStyle(c).filter),'none')
+  assert.ok(await marked())
   await p.goto(url+'/?ink-demo=review')
   await ready()
   assert.ok(await toggle.isChecked())
@@ -98,9 +109,21 @@ test('手写输入 · 默认触屏翻页、切换手指书写、压感笔、独�
   await toggle.uncheck()
   assert.ok(await marked())
   await shot('03-手写订正')
-  await p.setViewportSize({width:390,height:780})
-  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))
-  assert.ok(await toggle.isVisible())
+  for(const width of [760,375]){
+    await p.setViewportSize({width,height:812})
+    await shot('04-订正工具栏-'+width)
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    assert.ok(await toggle.isVisible())
+    const bar=p.locator('.review-pen-bar')
+    assert.ok(await bar.evaluate(el=>{
+      const box=el.getBoundingClientRect()
+      return [...el.querySelectorAll('button,select,.finger-switch')].every(control=>{
+        const r=control.getBoundingClientRect()
+        return r.left>=box.left&&r.right<=box.right
+      })
+    }),'clipped ink toolbar at '+width)
+    assert.ok(await bar.getByText('蓝',{exact:true}).isVisible())
+  }
   assert.deepEqual(posted,[])
   assert.deepEqual(faults,[])
 })

@@ -33,7 +33,7 @@ const server = createServer(async (request, response) => {
       'Content-Type': types[extname(file)] || 'application/octet-stream',
       'Cache-Control': pathname.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'",
+      'Content-Security-Policy': "default-src 'self'; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'self'",
     }).end(request.method === 'HEAD' ? undefined : bytes)
   } catch (error) {
     response.writeHead(error.code === 'ENOENT' || error.code === 'EISDIR' ? 404 : 400).end()
@@ -43,5 +43,5 @@ server.on('error', error => {
   console.error(error.code === 'EADDRINUSE' ? `端口 ${port} 已被占用。如果 StudyLoop 已运行，请直接打开其地址。` : error.message)
   process.exitCode = 1
 })
-server.listen(port, '127.0.0.1', () => console.log(`StudyLoop · http://127.0.0.1:${port}/`))
+server.listen(port, '127.0.0.1', () => console.log(`StudyLoop · http://127.0.0.1:${server.address().port}/`))
 

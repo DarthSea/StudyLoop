@@ -44,7 +44,7 @@ var q = function (s) { return root.querySelector(s); };
     sel = d;
     Array.prototype.forEach.call(grid.querySelectorAll('.u431-d'), function (b) { var on = +b.dataset.day === d.getDate(); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });
     moveSel(!inView(prev));
-    if (!rm) { selEl.animate([{ borderRadius: '50%', filter: 'brightness(1.15)' }, { borderRadius: '50%', filter: 'none' }], { duration: 400 }); }
+    if (!rm) { selEl.animate([{ filter: 'brightness(1.15)' }, { filter: 'none' }], { duration: 160, easing: 'cubic-bezier(.16,1,.3,1)' }); }
     live.textContent = fill(T.aria, d); change([d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'));
     if (focus) btn(d.getDate()).focus({ preventScroll: true });
   }

@@ -24,7 +24,7 @@ function Grading({a,close}:{a:Attempt;close:()=>void}){
   return <Dialog title={grade?'批改归档':'核对答卷与批改'} close={close} size="wide">
     <div className="stack">
       <div className="inline-intro"><Jacket subject={subject.id} name={subject.name}/><div><strong>{exam.title}</strong>
-        <p>{subject.name} · {chapter.name} · {formatDate(a.submittedAt!)}</p></div><span className="pill">{gradeType(state,a)}</span></div>
+        <p>{subject.name} · {chapter.name} · {formatDate(a.submittedAt!)}</p></div><span className={'pill '+(grade?'green':a.delivery?.phase==='failed'?'error':'amber')}>{gradeType(state,a)}</span></div>
       <div className="soft grade-meta">
         <p>答卷编号　{a.id}</p><p>批改编号　{grade?.gradingId??a.delivery?.gradingId??'尚未生成'}</p>
         <SourceLabel attempt={a}/>
@@ -45,6 +45,7 @@ function Grading({a,close}:{a:Attempt;close:()=>void}){
           <ReviewStatus attempt={a} onManual={()=>to('manual')}/></>}
       <div className="bar right">
         <button className="btn" onClick={()=>go('attempt/'+a.id)}>查看与导出答卷</button>
+        {!grade&&<button className="btn" onClick={()=>go('results/'+a.id)}>前往批改</button>}
         <button className="btn" onClick={()=>to('import')}><FileJson size={16}/>导入批改</button></div>
     </div>
   </Dialog>
@@ -72,10 +73,10 @@ export default function Records({sync}:{sync:()=>Promise<void>}){
   async function refresh(check:boolean){
     warn('');wait(true)
     try{
-      const [p,h]=await Promise.allSettled([getTasks(),service('handoffs','list',{},z.object({items:z.array(relayRecord)})),check?sync():Promise.resolve()])
+      const [p,h,receipt]=await Promise.allSettled([getTasks(),service('handoffs','list',{},z.object({items:z.array(relayRecord)})),check?sync():Promise.resolve()])
       if(p.status==='fulfilled')plans(p.value)
       if(h.status==='fulfilled')save(h.value.items)
-      if(p.status==='rejected'||h.status==='rejected')warn('任务或接力摘要暂未同步。请稍后刷新。')
+      if(p.status==='rejected'||h.status==='rejected'||receipt.status==='rejected')warn('部分学习记录暂未同步，请稍后重试。')
     }finally{wait(false)}
   }
   useEffect(()=>{

@@ -8,6 +8,7 @@ import {materialTools,materialTool,materialsApi,upload,verifyCitations,type Priv
 import {handoffTool,getHandoff,handoffApi} from './handoff'
 import {atlasApi,atlasTool,atlasTools} from './atlas'
 import {lessonInstructions,lessonTool,lessonTools} from './lesson'
+import {aiApi,readAiJson} from './ai'
 
 interface Statement {
   bind(...parameters: (string | number | null)[]): Statement
@@ -17,7 +18,12 @@ interface Statement {
 export interface Environment { DB: { prepare(query: string): Statement; batch<T>(statements:Statement[]):Promise<{results:T[]}[]> }; BUCKET?:PrivateFiles;
   // Only the isolated scan preview provides this offline PDF verifier.
   verifyScanPdf?:(bytes:Uint8Array,count:number,expected:string[]|number)=>Promise<boolean>
-  STUDYLOOP_SITE_URL?: string }
+  STUDYLOOP_SITE_URL?: string
+  DEEPSEEK_API_KEY?: string
+  DEEPSEEK_BASE_URL?: string
+  DEEPSEEK_MODEL?: string
+  STUDYLOOP_ALLOW_LOCAL_AI?: string
+  aiFetch?: typeof fetch }
 type StoredImport = {
   sequence: number; exam_id: string; title: string; subject_id: string; subject_name: string
   chapter_id: string; chapter_name: string; section_id: string; section_name: string
@@ -294,12 +300,13 @@ async function reviewWorkspace(db:Environment['DB'],user:string,raw:unknown,sess
   return result
 }
 async function webApi(request: Request, env: Environment, url: URL) {
-  if (['/api/studyloop/review','/api/studyloop/tasks','/api/studyloop/materials','/api/studyloop/handoffs','/api/studyloop/atlas'].includes(url.pathname)) {
+  if (['/api/studyloop/review','/api/studyloop/tasks','/api/studyloop/materials','/api/studyloop/handoffs','/api/studyloop/atlas','/api/studyloop/ai'].includes(url.pathname)) {
     if (request.method !== 'POST') return json({ error: '仅接受 POST。' }, 405)
     try {
       const user = owner(request)
       if (request.headers.get('origin') !== url.origin || request.headers.get('x-studyloop-account') !== await accountKey(request))
         return json({ error: '来源或登录账号发生变化，请刷新。' }, 403)
+      if(url.pathname.endsWith('/ai'))return json(await aiApi(await readAiJson(request),env))
       if(url.pathname.endsWith('/tasks'))return json(await tasksApi(env.DB,user,await readJson(request)))
       if(url.pathname.endsWith('/atlas'))return json(await atlasApi(env.DB,user,seedState,await readJson(request)))
       if(url.pathname.endsWith('/handoffs'))return json(await handoffApi(env.DB,user,await readJson(request)))

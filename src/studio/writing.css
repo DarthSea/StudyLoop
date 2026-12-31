@@ -7,32 +7,31 @@
 }
 .room .ink-bar{gap:12px}
 .room .ink-bar .ink-toolbar{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;min-width:0}
-.room .ink-bar .ink-toolbar button{border-radius:9px;width:32px;height:32px}
-.room .ink-bar .ink-toolbar button:not(.ink-color)[aria-pressed=true]{
+.room .ink-bar .ink-toolbar button{border-radius:4px;width:32px;height:32px}
+.room .ink-bar .ink-toolbar button[aria-pressed=true]{
   color:var(--primary-fg);background:var(--primary)
 }
 .room .ink-toolbar .ink-tool-name{display:none}
 .room .ink-bar .ink-toolbar .ink-color{width:27px}
-.room .ink-bar .ink-color[aria-pressed=true] span{outline-color:var(--primary);outline-offset:3px}
-.room .ink-bar .ink-toolbar select{min-height:31px;border-radius:9px;color:var(--text);border:1px solid var(--room-grid)}
+.room .ink-bar .ink-toolbar select{min-height:31px;border-radius:4px;color:var(--text);border:1px solid var(--room-grid)}
 .room .ink-toolbar i{background:var(--room-stroke);height:19px}
 .room .ink-bar .finger-switch{width:auto;height:auto;display:flex;flex:none}
 .room .finger-switch .u433-g{width:auto;gap:0}
-.room .finger-switch .u433-row{position:relative;gap:6px;min-height:34px;font:560 13px/1.4 var(--body-font);color:var(--text);white-space:nowrap}
+.room .finger-switch .u433-row{position:relative;gap:6px;min-height:34px;font:550 13px/1.4 var(--body-font);color:var(--text);white-space:nowrap}
 .room .finger-switch .u433-in{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:1;pointer-events:auto;cursor:pointer}
 .room .finger-switch .u433-sw{--ux-surface-3:var(--room-stroke);zoom:.75}
 .room .review-spread .review-pen-bar .ink-bar{gap:10px}
 .room .ink-pad .ink-paper{
-  border-radius:10px;background-color:var(--surface);box-shadow:inset 0 0 0 1px var(--room-grid);
-  --guide:color-mix(in srgb,var(--primary) 14%,var(--surface))
+  border-radius:4px;background-color:var(--surface);box-shadow:inset 0 0 0 1px var(--room-grid);
+  --guide:color-mix(in srgb,var(--muted) 19%,var(--surface))
 }
 .room .ink-pad .ink-paper:focus-within{box-shadow:inset 0 0 0 1px var(--room-stroke)}
 .room .ink-pad .ink-canvas{border-radius:inherit}
 .room .ink-pad .ink-placeholder{top:6px;left:12px;color:var(--muted);opacity:1}
-.room :is(.ink-extras,.ink-grow,.scratch-clear){border-radius:7px;color:var(--primary);font-weight:520}
-.room .ink-spread .room-answers .u015-opt{padding:10px 13px;gap:12px;border-radius:16px}
-.room .ink-spread .room-answers .u015-frame{border-radius:16px}
-.room .ink-spread .room-answers .u015-ic{width:34px;height:34px;border-radius:10px;font-size:15px}
+.room :is(.ink-extras,.ink-grow,.scratch-clear){border-radius:4px;color:var(--text);font-weight:520}
+.room .ink-spread .room-answers .u015-opt{padding:10px 13px;gap:12px;border-radius:4px}
+.room .ink-spread .room-answers .u015-frame{border-radius:4px}
+.room .ink-spread .room-answers .u015-ic{width:34px;height:34px;border-radius:3px;font-size:15px}
 @media(min-width:1160px){
   .room .exam-sheet .ink-toolbar button:has(.ink-tool-name){width:auto;gap:5px;padding:0 9px}
   .room .exam-sheet .ink-toolbar .ink-tool-name{display:inline}
@@ -66,4 +65,14 @@
 }
 @media(prefers-reduced-motion:reduce){
   .room .finger-switch .u433-sw,.room .finger-switch .u433-sw::after{transition:none}
+}
+
+/* A narrow correction pane needs a full row for the pen controls. */
+.room .review-spread .answer-pane{container:correction / inline-size}
+@container correction (max-width:520px){
+  .room .review-spread .review-pen-bar{flex-wrap:wrap;justify-content:space-between;gap:0;padding:0 8px 4px}
+  .room .review-spread .review-pen-bar strong{display:block;font-size:13px}
+  .room .review-spread .review-pen-bar .ink-bar{display:contents}
+  .room .review-spread .review-pen-bar .ink-toolbar{order:3;flex:1 1 100%;justify-content:space-between;gap:1px}
+  .room .review-spread .review-pen-bar .ink-toolbar i{margin:0}
 }

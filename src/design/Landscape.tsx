@@ -65,7 +65,7 @@ const glints=Array.from({length:118},()=>{
 }).join('')
 const warm=Array.from({length:40},()=>{
   const y=183+rng()*72
-  const x=694+(rng()-.5)*(y-164)*1.45,w=3+rng()*18
+  const x=805+(rng()-.5)*(y-164)*1.45,w=3+rng()*18
   return 'M'+round(x-w/2)+' '+round(y)+'h'+round(w)
 }).join('')
 const stars=Array.from({length:28},(_,i)=><circle key={i} cx={300+rng()*800} cy={rng()*120} r={rng()*.75+.35} opacity={rng()*.56+.24}/>)
@@ -123,14 +123,14 @@ const staticScenery=(
         <path d="M-2 -54Q-4 -32 -18 -10L-2 -8Z" fill="var(--sail)" stroke="var(--boat)" strokeOpacity=".14" strokeWidth=".4"/>
         <path d="M.6 -55Q19 -36 17 -11L.6 -8Z" fill="url(#sheer)" stroke="var(--boat)" strokeOpacity=".09" strokeWidth=".4"/>
         <path d="M.6 -51L.6 -9L5 -10Q7 -30 .6 -51" fill="var(--m2)" opacity=".35"/>
-        <path d="M-1 -59h-10l10 4Z" fill="#d58955"/>
+        <path d="M-1 -59h-10l10 4Z" fill="var(--sun2)"/>
         <path d="M-2 -55l-18 49M1 -55L21 -6" stroke="var(--boat)" strokeOpacity=".4" strokeWidth=".6"/>
       </g>
     </defs>
     <rect width="1100" height="310" fill="var(--sky)"/>
-    <ellipse cx="694" cy="93" rx="246" ry="176" fill="url(#sunlight)" opacity=".48"/>
+    <ellipse cx="805" cy="76" rx="246" ry="176" fill="url(#sunlight)" opacity=".62"/>
     <g className="stars" fill="var(--sun)">{stars}</g>
-    <circle cx="694" cy="87" r="35" fill="url(#sunbeam)"/>
+    <circle cx="805" cy="72" r="32" fill="url(#sunbeam)"/>
     <path d="M775 87q62-6 86-1 20 3 72 1-40 4-98 3t-60-3M456 97q62-5 82 0t75-1q-40 7-85 4Z" fill="var(--haze)" opacity=".78"/>
     <path d={land(distant,187)} fill="url(#far)"/>
     <path d={land(east,184)} fill="url(#east)"/>

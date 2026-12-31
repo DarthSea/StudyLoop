@@ -1,3 +1,4 @@
+import {visualChecks} from './visual-checks.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {mkdir} from 'node:fs/promises'
@@ -33,7 +34,10 @@ test('真实答卷→原对话回执→错题复习，未交卷接力并回到�
   p.on('pageerror',e=>errors.push(e.message))
   const out='.test-results/records';await mkdir(out,{recursive:true})
   t.after(async()=>{await b.close();db.close()})
-  const shot=async name=>{await p.screenshot({path:out+'/'+name+'.png',animations:'disabled',fullPage:true})}
+  const shot=async name=>{
+    if(name!=='error')assert.deepEqual(await p.evaluate(visualChecks),[],name)
+    await p.screenshot({path:out+'/'+name+'.png',animations:'disabled',fullPage:true})
+  }
   const nav=async ()=>p.getByRole('navigation',{name:'快捷导航'}).getByRole('link',{name:'学习记录'}).click()
   const start=async set=>{
     const r=await saveSet(db,set)
@@ -75,13 +79,17 @@ test('真实答卷→原对话回执→错题复习，未交卷接力并回到�
     await shot('history')
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
     await p.setViewportSize({width:1280,height:800})
-    await p.locator('label[data-swatch=jade]').first().click()
+    await p.locator('label[data-swatch=black]').first().click()
     await p.locator('.room-mode label').filter({hasText:'夜晚'}).click(); await p.waitForFunction(label=>document.querySelector('input[aria-label="'+label+'"]')?.checked,'夜晚')
-    await shot('history-jade-night')
+    await p.locator('html[data-palette=black][data-scheme=dark]').waitFor()
+    await shot('history-black-night')
+    const dot=await p.locator('.miss-row .pill').first().evaluate(el=>getComputedStyle(el,'::before').width)
+    assert.equal(dot,'6px')
     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
-    await p.locator('label[data-swatch=violet]').first().click()
+    await p.locator('label[data-swatch=white]').first().click()
     await p.locator('.room-mode label').filter({hasText:'白天'}).click(); await p.waitForFunction(label=>document.querySelector('input[aria-label="'+label+'"]')?.checked,'白天')
     await p.setViewportSize({width:1440,height:900})
+    await p.locator('html[data-palette=white][data-scheme=light]').waitFor()
     await click(p,'预览接力摘要')
     assert.ok(!(await p.getByLabel('接力内容').inputValue()).includes('我的作答'))
     await p.getByRole('switch',{name:'附上作答节选'}).click()

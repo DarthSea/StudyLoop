@@ -38,6 +38,15 @@ export function learningRows(state: State, filter: StatsFilter) {
   })
 }
 
+export function matchesSearch(row:Row, search:string) {
+  const query=search.trim().toLocaleLowerCase()
+  if(!query)return true
+  const {subject,chapter,section,exam}=row.attempt.snapshot
+  return [subject.name,chapter.name,section.name,exam.title,row.q.prompt,...row.q.tags,
+    ...(row.result?.weakTags??[]),...(row.result?.errorTypes??[])]
+    .some(s=>s.toLocaleLowerCase().includes(query))
+}
+
 export function qIdentity(attempt: Attempt, q: Question) {
   return `${attempt.retryOf ?? attempt.examId}/${q.id}`
 }

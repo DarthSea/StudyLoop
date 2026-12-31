@@ -6,7 +6,7 @@ var q = function (s) { return root.querySelector(s); };
   var dz = q('.u432-dz'), ring = q('.u432-ring .pg'), nm = q('.u432-nm'), tag = q('.u432-doc .tg'), tagT = q('.u432-doc text'), file = q('.u432-file'), live = q('.u432-live');
   var rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var T = { ok: '已选择，仅在本地读取', big: '超过 10 MB' };
-  var COL = { pdf: '#E5484D', png: '#8E4EC6', jpg: '#0090FF', jpeg: '#0090FF', doc: '#2B63D9', docx: '#2B63D9', zip: '#C27A12' };
+  var COL = { pdf: '#1b1b1c', png: '#525254', jpg: '#424244', jpeg: '#424244', doc: '#303032', docx: '#303032', zip: '#616164' };
   var busy = false, raf = 0, timers = [];
   function later(fn, ms) { timers.push(setTimeout(function () { if (root.isConnected) fn(); }, ms)); }
   function size(b) { return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + 'KB' : (b / 1048576).toFixed(1) + 'MB'; }
@@ -15,7 +15,7 @@ var q = function (s) { return root.querySelector(s); };
     if (busy || !f) return;
     if(!receive(f))return; busy = true;
     var ext = (/\.([a-z0-9]+)$/i.exec(f.name) || [, 'file'])[1].toLowerCase();
-    tag.style.setProperty('--c', COL[ext] || '#6B7280');
+    tag.style.setProperty('--c', COL[ext] || '#555557');
     tagT.textContent = ext.slice(0, 4).toUpperCase();
     root.classList.remove('is-done', 'is-out', 'is-err', 'is-drag');
     root.classList.add('is-up');

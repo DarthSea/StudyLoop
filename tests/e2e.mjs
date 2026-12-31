@@ -87,8 +87,11 @@ async function start(page, title, mode) {
   await paper.getByRole('button', { name:'开始作答' }).click()
   if (mode) await page.getByRole('radio', { name: new RegExp(mode) }).check()
   await click(page, '进入答题')
-  await page.getByRole('heading', { name:title, exact:true }).waitFor()
-  if (await page.getByRole('button',{name:'键盘',exact:true}).count()) await click(page,'键盘')
+  // The dialog heading also has the paper title until the initial write commits.
+  const sheet = page.getByRole('region', { name:'试卷作答' })
+  await sheet.getByRole('heading', { name:title, exact:true }).waitFor()
+  await click(page,'键盘')
+  assert.equal(await sheet.getByRole('button',{name:'键盘',exact:true}).getAttribute('aria-pressed'),'true')
 }
 async function submit(page) {
   await click(page, '交卷')

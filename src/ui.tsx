@@ -4,7 +4,7 @@ import { micromark } from 'micromark'
 import { gfm, gfmHtml } from 'micromark-extension-gfm'
 import { math, mathHtml } from 'micromark-extension-math'
 import 'katex/dist/katex.min.css'
-import { formatError, id, type ImageRef, type Question } from './model'
+import { formatError, id, names, optionsFor, type ImageRef, type Question } from './model'
 import { getImages, readPicture } from './storage'
 
 // micromark treats text after an opening $$ as metadata and expects a bare
@@ -68,6 +68,15 @@ export function QuestionBody({ q }: { q: Question }) {
     {q.graph && <Graph graph={q.graph} />}
     {q.media.map((img, i) => <figure className="question-media" key={i}><img alt={img.alt} src={img.dataUrl} /><figcaption>{img.alt}</figcaption></figure>)}
   </>
+}
+
+export function QuestionPreview({ questions }: { questions: Question[] }) {
+  return <>{questions.map((q, i) => <details className="preview-question" key={q.id} open={i === 0}>
+    <summary>第 {i + 1} 题 · {names[q.type]} · {q.points} 分</summary><QuestionBody q={q} />
+    {optionsFor(q).map(o => <div className="inline-md" key={o.id}>{o.id}. <Markdown text={o.text} /></div>)}
+    {q.parts.map(p => <div className="part" key={p.id}><strong>{p.id} · {p.points} 分</strong><Markdown text={p.prompt} /></div>)}
+    {(q.answer || q.rubric) && <details><summary>查看参考答案与评分标准</summary><Markdown text={q.answer} /><Markdown text={q.rubric} /></details>}
+  </details>)}</>
 }
 
 function Graph({ graph }: { graph: NonNullable<Question['graph']> }) {

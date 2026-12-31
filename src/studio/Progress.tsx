@@ -39,7 +39,13 @@ export function CatalogIntro({catalog,tools}:{catalog:Paper[];tools:ReactNode}){
  const entries=useReadings(state)
  const active=catalog.flatMap(p=>entries.get(p.id)?.draft??[]).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt))
  const last=active[0]
- const seen=catalog.filter(p=>entries.get(p.id)?.record&&!entries.get(p.id)?.draft).length
+ const recent=catalog.flatMap(p=>{
+   const entry=entries.get(p.id)
+   return entry?.record&&!entry.draft?[entry.record]:[]
+ }).sort((a,b)=>b.submittedAt!.localeCompare(a.submittedAt!))
+ const seen=recent.length
+ const record=recent.find(a=>!latestGrade(state,a.id))??recent[0]
+ const grade=record&&latestGrade(state,record.id)
  return <div className="catalog-intro">
    <section className="room-heading">
     <div className="catalog-line"><div><span className="section-index">STUDYLOOP　/　PRACTICE</span><h1>科目与试卷</h1></div>{tools}</div>
@@ -51,6 +57,11 @@ export function CatalogIntro({catalog,tools}:{catalog:Paper[];tools:ReactNode}){
      <h2>{last.snapshot.exam.title}</h2>
      <Meter current={last.snapshot.exam.questions.filter(q=>isAnswered(last.answers[q.id])).length} total={last.snapshot.exam.questions.length} label={last.mode==='exam'?'考试进度':'练习进度'} unit="题"/>
      <button className="btn primary small" onClick={()=>go('attempt/'+last.id)}>继续答题</button>
+    </section>:record?<section className="catalog-resume" data-cloth={bindingTone(record.snapshot.subject,0)}>
+     <div className="catalog-line"><span className="paper-phase">{grade?'已批改':'待批改'}</span><small>{record.snapshot.subject.name}</small></div>
+     <h2>{record.snapshot.exam.title}</h2>
+     {grade?<Meter current={sum(grade.results.map(g=>g.score))} total={maxScore(record.snapshot)} label="最近成绩" unit="分"/>:<p className="meta">已交卷，可评分或导入批改结果。</p>}
+     <button className="btn primary small" onClick={()=>go('results/'+record.id)}>{grade?'查看成绩':'前往批改'}</button>
     </section>:<section className="catalog-resume"><span className="section-index">新练习</span><h2>从一道题开始</h2><p className="meta">选择下方科目，或手动录入一份新试卷。</p><button className="btn small" onClick={()=>go('import?manual=1')}>手动录题</button></section>}
   </div>
 }

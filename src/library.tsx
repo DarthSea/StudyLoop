@@ -4,7 +4,7 @@ import { useApp } from './context'
 import { archivedPaper, formatError, id, maxScore, now, snapshotOf, type Paper, type Scope, type State } from './model'
 import { Badge, Modal, Notice } from './ui'
 import { downloadJSON } from './export'
-import { connected, inPanel, onSite } from './reviewProtocol'
+import { connected, directAi, inPanel, onSite } from './reviewProtocol'
 import { PaperTools } from './design/PaperTools'
 import {Edition,bindingTone} from './studio/Volumes'
 import {CatalogIntro,readPhase,Score,useReadings} from './studio/Progress'
@@ -24,7 +24,7 @@ function subjectOf(state: State, chapterId: string) {
   return state.chapters.find(c => c.id === chapterId)?.subjectId ?? ''
 }
 
-export function LibraryPage({ initialSubject = '', initialPaper }: { initialSubject?: string; initialPaper?: string | null }) {
+export function LibraryPage({ initialSubject = '', initialPaper, focusPaper }: { focusPaper?: string | null; initialSubject?: string; initialPaper?: string | null }) {
   const { state, go, toast, apply } = useApp()
   const [subjectId, setSubject] = useState(initialSubject)
   const [chapterId, setChapter] = useState('')
@@ -34,14 +34,26 @@ export function LibraryPage({ initialSubject = '', initialPaper }: { initialSubj
   const [start, setStart] = useState<Paper>()
   const openedInitialPaper = useRef(false)
   useEffect(() => {
-    if (!initialPaper || openedInitialPaper.current) return
+    if (openedInitialPaper.current) return
+    if (focusPaper) {
+      const row = document.getElementById('paper-' + focusPaper)
+      if (row) {
+        openedInitialPaper.current = true
+        row.focus({ preventScroll:true })
+        row.scrollIntoView({ block:'center' })
+      }
+      return
+    }
+    if (!initialPaper) return
     const paper = state.papers.find(p => p.id === initialPaper)
+    // A hosted deep link can render before the cloud import reaches IndexedDB.
     if (!paper) return
     openedInitialPaper.current = true
     const ongoing = state.attempts.findLast(a => a.examId === paper.id && !a.submittedAt && !a.retryOf)
     if (ongoing) go('attempt/' + ongoing.id)
     else setStart(paper)
-  }, [initialPaper, state.papers, state.attempts, go])
+  }, [initialPaper, focusPaper, state.papers, state.attempts, go])
+  const targetMissing = !!(initialPaper || focusPaper) && !state.papers.some(p=>p.id===(initialPaper || focusPaper))
   const subjects=state.subjects.filter(s=>archived||!s.archived)
   const subject=subjects.find(s=>s.id===subjectId)
   const chapter=subject&&state.chapters.find(c=>c.id===chapterId&&c.subjectId===subject.id&&(archived||!c.archived))
@@ -77,7 +89,9 @@ export function LibraryPage({ initialSubject = '', initialPaper }: { initialSubj
       <div className="actions">
       {onSite&&<button className="btn" onClick={()=>go(archived?'atlas':['atlas',...selection.map(s=>s.id)].join('/'))}><Network size={17}/>知识图谱</button>}
       <button className="btn" onClick={() => setEdit({ level: 'subjects', action: 'change' })}><Plus size={17} />新建科目</button>
+      {directAi && <button className="btn" onClick={() => go('import?tab=ai'+(section?'&section='+section.id:''))}>AI 出题与拍题</button>}
       <button className="btn primary" onClick={() => go(`import${section ? '?section=' + section.id : ''}`)}><Upload size={16} />导入试卷</button></div>}/>
+    {targetMissing && <Notice message="本机题库暂未找到这份试卷。请检查试卷链接或等待同步完成。"/>}
     <div className="split library-layout">
       <CourseTree subjects={subjects} selection={selection} select={select} archived={archived} toggle={setArchived}
         edit={(level,item)=>setEdit({level,item,action:'change'})}
@@ -91,11 +105,12 @@ export function LibraryPage({ initialSubject = '', initialPaper }: { initialSubj
             const reading = readings.get(paper.id)??{}
             const {draft:ongoing,record}=reading
             const graded=!ongoing&&record&&latestGrade(state,record.id)
+            const phase=graded?'已批改':record&&!ongoing?'待批改':readPhase(reading)
             const row = snapshotOf(state, paper)
             return <>
               <div className="paper-description" data-cloth={bindingTone(row.subject,0)}>
                 <div className="catalog-line"><span className="paper-subject">{row.subject.name}</span>
-                  <span className="paper-phase" data-phase={graded?'已批改':readPhase(reading)}>{graded?'已批改':record&&!ongoing?'待批改':readPhase(reading)}</span></div>
+                  <span className="paper-phase" data-phase={phase}>{phase}</span></div>
                 <div className="paper-heading">
                   <strong>{paper.title}</strong>
                   {paper.demo && <Badge>示例题</Badge>}
@@ -107,8 +122,8 @@ export function LibraryPage({ initialSubject = '', initialPaper }: { initialSubj
               </div><div className="actions">
                 <PaperTools name={paper.title} download={()=>downloadJSON(paper.title+'.json', row)}
                   edit={()=>setEdit({level:'papers',item:{id:paper.id,name:paper.title,chapterId:paper.sectionId,archived:paper.archived},action:'change'})}/>
-                {record&&<button className="text-button paper-history" onClick={()=>go('results/'+record.id)}>查看成绩</button>}
-                <button className={'btn small'+(ongoing?' primary':'')} onClick={() => ongoing ? go('attempt/' + ongoing.id) : setStart(paper)}>{ongoing ? '继续作答' : '开始作答'}</button>
+                {record&&<button className="text-button paper-history" onClick={()=>go('results/'+record.id)}>{latestGrade(state,record.id)?'查看成绩':'前往批改'}</button>}
+                <button className={'btn small'+(ongoing?' primary':'')} onClick={() => ongoing ? go('attempt/' + ongoing.id) : setStart(paper)}>{ongoing ? '继续作答' : record ? '重新练习' : '开始作答'}</button>
               </div>
             </>
           }}
@@ -129,6 +144,7 @@ export function StartDialog({ paper, close, taskLink }: { paper: Paper; close: (
   const [working, setWorking] = useState(false)
   async function start(e: FormEvent) {
     e.preventDefault()
+    if (working) return
     setWorking(true)
     const attemptId = id()
     try {
